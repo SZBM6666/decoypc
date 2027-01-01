@@ -1,0 +1,41 @@
+collide = {K2=2, Pt[x=0, y=31]=4, Pt[x=1, y=0]=5} 24false3
+listkey = 1 2 3 4 5null
+keyset = {k3=33} [k3][33][k3=33]
+live = [a] [1] true1
+sublive = [9, 4, 7, 5] [9, 4, 7]
+litr = [20, 3, 4] 0-14
+comod ! java.util.ConcurrentModificationException: null
+pq = 9 3 3 321null
+pq2 = Pt[x=1, y=2] Pt[x=1, y=9]false
+tset = [A, b, c] truetrue[A, b]
+tpt = {Pt[x=1, y=5]=y, Pt[x=2, y=1]=z} yPt[x=2, y=1]=zPt[x=2, y=1]=z
+tbig = [-4, 1, 30] [1, 2.5][2020-02-03, 2021-02-03]
+hashes = 994 195 96 4652 5 1231 1073217536 256 1073741824 992 97 3 33759
+eqs = false true true false true true
+immut ! java.lang.UnsupportedOperationException: null
+immut2 ! java.lang.UnsupportedOperationException: null
+immut3 ! java.lang.UnsupportedOperationException: null
+aslist = 5 [5, 2]
+aslist2 ! java.lang.UnsupportedOperationException: null
+ofnull ! java.lang.NullPointerException: null
+tolist ! java.lang.UnsupportedOperationException: null
+mapops = {a=12, c=8} falsetrue-1
+lru = {1=1, 3=3}
+enumm = {A=2, C=1} [A, C][A, B, C][A, C][A, B][]
+group = {1=b, 2=aa+cc} {false=2, true=2}IntSummaryStatistics{count=5, sum=15, min=1, average=3.000000, max=5}{1=1, 2=4, 3=9}2.0[3, 2, 1]3:6
+streams = [2,4,8,16]23ab[0, 1, 2]2[5, 5, 6, 6][n3, n4]2
+log = WARNING hi {0}njava.io.IOException: q1800FINE
+rw = true truefalse
+period = P1Y14M3D P2Y2M3DP1Y1M1D32020-02-29292020-02-0314
+fmt = yyyy/MM a and 131,234.57225%many
+deq2 = 2 10
+arrx = 7 2public static finaltrue
+tz = 7200000 UTCfalse
+cal = 1 297
+bufs = java.nio.HeapByteBuffer[pos=0 lim=2 cap=8] 235falsetrue0
+ser = [a, 1]
+inf = hello hello hellotruefalse170
+fork = 5 7
+excs = For input string: "x"java.lang.NumberFormatException: For input string: "x"
+scan = 12ab3.5|line twotrue7false
+regex = a123b2268x<1>y<2>true2a#1b#2

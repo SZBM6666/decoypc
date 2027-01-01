@@ -1,0 +1,11 @@
+{
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@jitl/quickjs-singlefile-browser-release-sync": "0.32.0",
+    "esbuild": "0.28.1",
+    "pyodide": "314.0.8",
+    "quickjs-emscripten-core": "0.32.0",
+    "wasmoon": "1.16.0"
+  }
+}

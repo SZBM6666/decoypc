@@ -1,0 +1,14 @@
+String
+Array
+xArrayFriday
+two,three
+3
+42
+[one][two][three]
+3
+3
+6
+abcdea-b-c1234a\b\c\d\e
+0
+1
+2

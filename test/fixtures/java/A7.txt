@@ -1,0 +1,36 @@
+java.util.Map public abstract interface truefalsefalsefalsefalsefalse null - java.util
+java.util.Map c ! java.lang.NoSuchMethodException: java.util.Map.<init>()
+java.util.List public abstract interface truefalsefalsefalsefalsefalse null - java.util
+java.util.List c ! java.lang.NoSuchMethodException: java.util.List.<init>()
+java.util.AbstractMap public abstract falsefalsefalsefalsefalsefalse class java.lang.Object - java.util
+java.util.AbstractMap
+java.util.HashMap public falsefalsefalsefalsefalsefalse class java.util.AbstractMap - java.util
+java.util.HashMap
+java.lang.String public final falsefalsefalsefalsefalsefalse class java.lang.Object - java.lang
+java.lang.String
+java.lang.Integer public final falsefalsefalsefalsefalsefalse class java.lang.Number - java.lang
+java.lang.Integer c ! java.lang.NoSuchMethodException: java.lang.Integer.<init>()
+java.lang.Runnable public abstract interface truefalsefalsefalsefalsefalse null - java.lang
+java.lang.Runnable c ! java.lang.NoSuchMethodException: java.lang.Runnable.<init>()
+java.lang.Thread public falsefalsefalsefalsefalsefalse class java.lang.Object - java.lang
+java.lang.Thread
+java.lang.Object public falsefalsefalsefalsefalsefalse null - java.lang
+java.lang.Object
+int public abstract final falsefalsefalsetruefalsefalse null - java.lang
+int c ! java.lang.NoSuchMethodException: int.<init>()
+[Ljava.lang.String; public abstract final falsefalsetruefalsefalsefalse class java.lang.Object - java.lang
+[Ljava.lang.String; c ! java.lang.NoSuchMethodException: [Ljava.lang.String;.<init>()
+java.lang.Thread$State public static final falsetruefalsefalsefalsetrue class java.lang.Enum java.lang.Thread java.lang
+java.lang.Thread$State c ! java.lang.NoSuchMethodException: java.lang.Thread$State.<init>()
+java.lang.Override public abstract interface truefalsefalsefalsetruefalse null - java.lang
+java.lang.Override c ! java.lang.NoSuchMethodException: java.lang.Override.<init>()
+java.util.Map$Entry public abstract static interface truefalsefalsefalsefalsetrue null java.util.Map java.util
+java.util.Map$Entry c ! java.lang.NoSuchMethodException: java.util.Map$Entry.<init>()
+java.lang.Math public final falsefalsefalsefalsefalsefalse class java.lang.Object - java.lang
+java.lang.Math
+truetruetruetruetruefalse
+[interface java.util.List, interface java.util.RandomAccess, interface java.lang.Cloneable, interface java.io.Serializable][interface java.lang.Comparable, interface java.lang.constant.Constable, interface java.lang.constant.ConstantDesc]
+2147483647
+java.util.AbstractList<E> java.util.AbstractMap<K, V>
+int[]Entryclass java.lang.String
+cls ! java.lang.ClassNotFoundException: java.util.Nope

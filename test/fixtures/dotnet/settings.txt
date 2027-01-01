@@ -1,0 +1,14 @@
+shelf: -14TrueTrue2False1False1
+again: !ArgumentException
+props: Fixed=True:Boolean,Size=7:Int32,Theme=dark:String
+one: Theme1FalseTrue3
+use: light9True
+reset: dark7
+missing: !SettingsPropertyNotFoundException
+joined: -1
+values: True
+https|a.example|8443|/x/y|?q=1|#f
+https://a.example/z%20w?k=v#f|https://a.example:443/z%20w?k=v#f
+http://b.example/p|80|http://b.example:80/p
+http://c.example:81/q|q
+http://d.example/a

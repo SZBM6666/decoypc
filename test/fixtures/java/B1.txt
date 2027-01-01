@@ -1,0 +1,14 @@
+gzip = 31 139 hello hello hello!
+deflate = 120 100 100 3
+cipherout = 3d0d79c9e62b90aea1b6100ef09c18c2eb70d90fd203aa31498897fdf44264a6 secret words that are longx secret words that are longx
+digest = 900150983cd24fb0d6963f7d28e17f72 900150 d41d8c
+checked = 891568578 38600999 910901175
+b64 = d3JhcHBlZA== wrapped AAAAAAAA|AAAAAAAA __4 3
+zip = a/b.txt:6 c:4 
+jar = x.Y k.txt1
+chan = 3ann754zz2true
+objs = 2u9
+sealed = AES/CBC/PKCS5Padding deep 72aecd14244887c316e24019c7e020b5 7b56f30001e3867955cc12ae9cf76ccd7b
+chacha = e767767254c611cd7f5d5e21d52678ae58 b01dcdb77a34d3a512 ea2fd35365d352c9 66e94bd4ef8a2c3b884cfa59ca342b2e58e2 a0a2fe48cdf745e0
+mac = 8b1ed7cf3e08549a8e262d59f7d2aa364a8577f7 1f40fc92da241694 80084bf2fba02475 abd37534
+enc = feff00e920ac e9 true UTF-8 00000061 c3bc false 01FF2

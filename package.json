@@ -1,0 +1,44 @@
+{
+  "name": "decoypc",
+  "version": "0.1.0",
+  "description": "Find out if a file is a RAT, stealer or backdoor. Runs it in a fake PC, never uploads it.",
+  "type": "module",
+  "license": "MIT AND GPL-2.0-only AND Apache-2.0",
+  "author": "SZBM",
+  "homepage": "https://szbm6666.github.io/decoypc/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SZBM6666/decoypc.git"
+  },
+  "bin": {
+    "decoypc": "bin/decoypc.js"
+  },
+  "files": [
+    "bin",
+    "core",
+    "sandbox",
+    "vendor",
+    "ai",
+    "web",
+    "index.html"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test",
+    "start": "node bin/decoypc.js"
+  },
+  "keywords": [
+    "malware",
+    "rat",
+    "stealer",
+    "infostealer",
+    "backdoor",
+    "scanner",
+    "static-analysis",
+    "fivem",
+    "discord",
+    "mcp"
+  ]
+}

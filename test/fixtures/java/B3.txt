@@ -1,0 +1,17 @@
+args
+none
+one none00ObjectHook
+two b22ObjectHook
+one
+two
+1 true 0 1
+1ft
+2 p
+true none 4
+B3$Child 0public true
+3 7 int
+[[I String[] java.util.Map$Entry java.util.Map.Entry true
+B3$Base.missing()
+no.Such
+npe
+[class java.lang.String, int] public void B3$Base.args(java.lang.String,int)

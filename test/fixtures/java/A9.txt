@@ -1,0 +1,16 @@
+secret text
+line1
+one
+9 1 -1
+97 3bcd 2 1 f -1-1
+hello!
+8
+pr1true
+zz
+9
+31 true
+abcB
+8 8 [0, 0, 0, 2, 0, 2, -61, -87]
+[captured]
+copy
+[a, 1]

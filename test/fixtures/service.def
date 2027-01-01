@@ -1,0 +1,5 @@
+LIBRARY service
+EXPORTS
+  alpha
+  beta
+  collect

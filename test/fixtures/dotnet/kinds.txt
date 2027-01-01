@@ -1,0 +1,10 @@
+boxed: Boolean/Boolean Char/Char Int16/Int16 UInt16/UInt16 Byte/Byte SByte/SByte Int32/Int32 UInt32/UInt32 Int64/Int64 UInt64/UInt64 Single/Single Double/Double Decimal/Decimal String/String DayOfWeek/Int32 DateTime/DateTime
+version: Int16 MajorRevision,Int16 MinorRevision,Int32 Build,Int32 Major,Int32 Minor,Int32 Revision 7
+tuple: Int32 Item1,String Item2
+pair: Boolean Value,String Key True
+name: |1.2.0.0|True|True|None
+big: 878114 13
+xml: a<b4xy
+spaces: u2u1aTrue
+invoke: https://a.example/b
+enum: Sunday,MondayFalse

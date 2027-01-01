@@ -1,0 +1,34 @@
+same: True True 3
+b64: 8AQIDBA==
+b64b: 4AgME
+ub64: 3
+props: ItemChild,MarkChild,VChild,WChild
+propsAll: Hid,Item,Mark,V,W
+propsOwn: Item,Mark,V,W
+fields: F1
+fieldsAll: <Mark>k__BackingField,<W>k__BackingField,Ev,F1,f3
+methods: MChild,SameBase,add_EvChild,get_ItemChild,get_MarkChild,get_VChild,get_WChild,remove_EvChild,set_MarkChild
+ctors: 2 1
+set: True False True
+index: i6
+nested: In 1
+member: 1 1 0 Property
+members: .ctor,.ctor,Ev,In,Item,M,Mark,V,W,add_Ev,get_Item,get_Mark,get_V,get_W,remove_Ev,set_Mark
+none: True True True True True
+optional: True True x 1
+basedef: BaseTrue
+marks: 2 old5True
+event: 1Ev
+gen: True False System.Int32 List`1
+nul: System.Int32 True True
+faces: True True IEnumerable`1 True False
+enum: System.Byte True B B 23 Byte2
+code: DateTime Object Decimal Empty
+make: System.Collections.Generic.List`1[003System.Int32Child
+priv: True
+addor: 10
+coll: 2 26 True
+inv: FormatException
+deleg: 15
+text: Int32 V|Int32 Same(Int32)|Int32 F1|System.Collections.Generic.Dictionary`2[System.String,System.Int32]
+dates: 2020-05-06 00112233-4455-6677-8899-aabbccddeeff

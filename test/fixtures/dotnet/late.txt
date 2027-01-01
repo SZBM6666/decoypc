@@ -1,0 +1,19 @@
+Dictionary`2
+7
+x
+inttext
+a+b Card 3
+{"Rest":[1,2],"First":"one"}
+two3
+ace5null
+{"card_name":"k","n":2}
+abab
+[c] 1
+Add:3:-:0:-1 Add:4:-:0:-1 Replace:9:3:1:1 Move:4:4:1:0 Remove:-:9:-1:0 Reset:-:-:-1:-1 
+http://www.w3.org/2000/xmlns/ <a xmlns:q="urn:q"><q:b c="1">x</q:b><?go fast?></a>
+<a xmlns:q="urn:q"><q:b c="1">x</q:b><?go fast?></a>
+no such setting
+2
+value
+False True
+Int32

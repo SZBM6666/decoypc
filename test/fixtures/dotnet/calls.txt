@@ -1,0 +1,49 @@
+mem: True TrueTrueTrueTrue
+memc: True True
+disk: True TrueTrueTrue
+disk2: True 8 512True
+systimes: True TrueTrue
+proctimes: True True
+ver: True True2
+rtl: 0 10True
+sysinfo: 9 4096True65536
+native: 9 True
+time: True
+local: True
+ft: True
+qpc: True TrueTrueTrue
+tick: True True
+vol: True NTFSTrue255
+computer: True TrueTrue
+user: True TrueTrue
+temp: True
+win: c:\windows
+sys: c:\windows\system32
+env: 10c:\windows
+expand: c:\windows\x
+long: 10c:\windows
+full: 4C:\a
+attr: 16 4294967295
+drive: 3 4
+snap: True True
+power: True
+pid: True True
+lang: True TrueTrue
+exit: True 259
+session: True
+image: True TrueTrue
+module: True
+mutex: True 0 183
+rect: True TrueTrueTrue
+cursor: True
+layout: True
+iswin: True
+lstr: 18 0TrueFalse
+token: True True4
+integrity: True True
+folder: 0 True
+known: 0 True
+argv: 2b c
+dbgport: 0 0
+remote: True False
+net: True

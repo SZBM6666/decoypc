@@ -1,0 +1,46 @@
+re2 = 3 2[a, b, c][][, a][a, b, c]2[a, b:c]a$bXtruefalsetruetruetrue
+re3 = true x[a] [a]2true
+re5 = \x41\u0042[\]]<AB]><ab><-a-><{ab}|ab><{c}|c><"a\"b"|b><<a>1
+</a>|a|1
+>
+ser1 = 5 42xextratruetrue7
+ser2 = 5
+ser3 = {k=1} 9
+ser4 = A class [[I{a=[1, 2]}true{1=a, 2=b}[1]00000000-0000-0001-0000-000000000002R[a=1, b=q, c=2.5]-999999999993.5cclass java.lang.String
+ser5 ! java.io.NotSerializableException: java.lang.Object
+ser6 = aced00057400026869
+ser7 = aced0005737200116a6176612e6c616e672e496e746567657212e2a0a4f781873802000149000576616c7565787200106a6176612e6c616e672e4e756d62657286ac951d0b94e08b020000787000000005
+ser8 ! java.io.StreamCorruptedException: invalid stream header: 01020304
+refl3 ! java.lang.ClassNotFoundException: no.Such
+refl4 = bonull
+proxy = getnull
+switch = i1sc2.0q3.0eBNLong
+exc ! A3$Err: top
+exc2 = java.io.IOException: b 1sA3$Err: ajava.io.IOException: znull
+aioobe = [[0, 0], [0, 0]]
+neg ! java.lang.NegativeArraySizeException: -1
+div ! java.lang.ArithmeticException: / by zero
+nfe ! java.lang.NumberFormatException: For input string: ""
+nfe2 ! java.lang.NumberFormatException: For input string: "12x"
+nfe3 ! java.lang.NumberFormatException: For input string: "abc"
+ioobe2 ! java.lang.IndexOutOfBoundsException: Index: 0, Size: 0
+ise ! java.util.NoSuchElementException: null
+opt ! java.util.NoSuchElementException: No value present
+rnn ! java.lang.NullPointerException: msg
+exact ! java.lang.ArithmeticException: integer overflow
+exact2 ! java.lang.ArithmeticException: integer overflow
+exact3 ! java.lang.ArithmeticException: long overflow
+conc = 8 truetruetrue
+conc2 = java.io.IOException: w/java.io.IOException: w
+cf = null java.util.concurrent.CompletionException: java.lang.IllegalStateException: b6k
+cfx ! java.util.concurrent.CompletionException: java.lang.IllegalStateException: b
+thr = 150n1falseTERMINATED
+wait = 123
+file = [x, y, z]7truetruetruefalsea\c..\z\qtrueb.txtatrue2
+zip = helloa.txtfalse1b/true0907060870
+time = 2025-02-28 THURSDAYtrue2024-02-0129/02/24 Thu February2024-01-02T03:04:052024-01-02PT1H1M1S120505:061970-01-01T00:00:00Z10-11003:04:05TUESDAYDECEMBER2024-01-02T03:04:05Z[UTC]1970-01-012024-01-02T03:001970-01-02 00:00:00.123 Friday
+crypto = ca978112hellow47ciBXISJ9kc4l49EAI+FljRVRfC6po72/PXFPlcYk=SHA-256__432HmacSHA256
+cbad ! java.security.NoSuchAlgorithmException: Cannot find any provider supporting Nope
+rnd = -1170105035 63-58434954162419957360.30871945533265976false0.26697360572421967[6, 2, 6]0.69042575
+res = null40jar
+url = a.example8443/p/q.txt/p/q.txt?x=1rhttpsx=1a+b%26c%3D%C3%A9a b c443

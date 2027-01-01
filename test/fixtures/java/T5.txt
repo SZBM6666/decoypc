@@ -1,0 +1,3 @@
+3 100 1.52.0x4trueNEW22class java.lang.String
+100
+true true

@@ -1,0 +1,13 @@
+writer = ABCDEFGHI235-Z
+filter = ABCXab-1
+streams = edcbaed3087abcdq
+piped = pipe
+random = 8 4 false true
+token = wa,n12.0,c'q r,c+null,2
+period = P1Y1M1D 13 P14D 2 2024-02-29 false P1Y2M
+posix = rwxr-x--- [OWNER_READ]
+format = 2024/02 false 05h:06
+record = P[x=1, y=a] true true true2y1
+switch = int1 big strs list1 enumNEW ? arr2 
+sealed = 9.0
+textblock = [a, b	c] x1y 3 q|abab|6|2|65|x-y|abc

@@ -1,0 +1,16 @@
+out <?xml version="1.0" ?><a k="1&lt;&quot;2"><b>x&lt;y &amp; z</b><c/></a>
+xp Cup3yes22.
+tr <shop open="yes"><item id="1"><name>Pen &amp; ink</name><price>3</price></item><item id="2"><name>Cup</name><price>7</price></item></shop>
+cr 1hirootb
+ck ab/x30truetruefalsetrue
+sy January13SunPMAD
+co -1-110true
+ve [y, z, c]truecyc2
+[]
+proxy ! java.lang.IllegalArgumentException: not a proxy instance
+uu 00000001-0002-0003-0004-0000000000054
+uuid ! java.lang.IllegalArgumentException: Invalid UUID string: nope
+ty 120
+lg some.nametruetruetrue
+WARNINGfalsetrue
+pr text/plainimage/png

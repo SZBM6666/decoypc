@@ -1,0 +1,35 @@
+pw
+1 x
+ps
+appc
+A
+1-2
+ab
+bw
+aqs = 1 false0false
+lock = 7 false1true0
+mf = A has 1,234 {q} z it's 1,2341-b
+loc = hu_HUUnited Statesde|de-DEUSEnglish
+num = 1,234,567.8911,234.50225%007$3.5012K
+files = ;sub;sub\x.txt;sub3truepostpostfalsetruetrue3false2dnefaensffalse32truetruetruefalse
+nio = 1 9923falsejava.nio.HeapByteBuffer[pos=13 lim=13 cap=16][1, 2]2
+rsa = 128hitruetrueRSAPKCS#865537
+pbe = 232ecd91783cd91ba48a37a26901767f14ce88f6dc5a161621AES/GCM/NoPadding
+mh = 55abzy9true13
+bean = agetrueint classfalseClass nametrueString okfalseboolean 
+open a
+open b
+close b
+close a
+fin
+twr = bodycl
+misc = 0[]2[1, a]null567610falseb984464true1271000A	text
+  block	x
+lbl = 20y
+props = {a=1, b=two wordsmore, c d=A, e=}#cmk=v\:1 édf\224
+sys = falseWintrue021truemainmain5falseA4UTF-8falsenull
+so = so
+ass = noassert
+intr = 99 4
+bd = 3.31 3.33333false010001E+35725123.51250.125
+bdx ! java.lang.ArithmeticException: Non-terminating decimal expansion; no exact representable decimal result.

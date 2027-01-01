@@ -1,0 +1,14 @@
+LIBRARY msvcrt.dll
+EXPORTS
+__getmainargs
+strlen
+strcmp
+strstr
+strtok
+memcpy
+memset
+memcmp
+strcpy
+strcat
+strncmp
+memmove
