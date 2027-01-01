@@ -1539,7 +1539,11 @@ export class Machine {
     if (value.length < 6 || this.textSize > 4000000 || this.texts.has(value)) return;
     this.keepText(value);
   }
-  isOnlyTold(value) { const told = this.pc.toldNames; return Boolean(told) && !this.ownTexts.has(value) && value.toLowerCase().split(/[\\/]/).some((part) => told.has(part)); }
+  isOnlyTold(value) {
+    const told = this.pc.toldNames, low = value.toLowerCase();
+    if (!told || this.ownTexts.has(value)) return false;
+    return told.has(low) || (/^[a-z]:\\[^:*?"<>|]+$/.test(low) && told.has(low.split("\\").pop()));
+  }
   keepText(value) {
     if (this.readsItself && this.ownTexts.size < 200000) this.ownTexts.add(value);
     if (this.texts.has(value) || this.textSize > 4000000 || isDecoyText(value)) return;

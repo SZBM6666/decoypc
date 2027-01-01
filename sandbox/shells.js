@@ -1,7 +1,7 @@
 import { gzipBody, inflatePartial } from "../core/formats/inflate.js";
 import { decodeCommands } from "../core/formats/commands.js";
 import { DECOYS, HOME } from "./decoys.js";
-import { fileFrom, isOfficial, isSetup } from "./downloads.js";
+import { fileFrom, isSetup } from "./downloads.js";
 import { REPLY } from "./pc.js";
 import { contentFor } from "./servers.js";
 import { sample } from "./pattern.js";
@@ -149,9 +149,9 @@ class Hider {
 }
 
 export class Env {
-  constructor(from) { this.map = new Map(); if (from instanceof Env) for (const [key, pair] of from.map) this.map.set(key, pair); else for (const [name, value] of Object.entries(from)) this.set(name, value); }
+  constructor(from) { this.map = new Map(); this.onProxy = from?.onProxy; if (from instanceof Env) for (const [key, pair] of from.map) this.map.set(key, pair); else for (const [name, value] of Object.entries(from)) this.set(name, value); }
   get(name) { return this.map.get(name.toLowerCase())?.[1]; }
-  set(name, value) { if (value === "" || value === null || value === undefined) this.map.delete(name.toLowerCase()); else this.map.set(name.toLowerCase(), [this.map.get(name.toLowerCase())?.[0] ?? name, String(value)]); }
+  set(name, value) { if (value && /^(?:https?|all)_proxy$/i.test(name)) this.onProxy?.(); if (value === "" || value === null || value === undefined) this.map.delete(name.toLowerCase()); else this.map.set(name.toLowerCase(), [this.map.get(name.toLowerCase())?.[0] ?? name, String(value)]); }
   list() { return [...this.map.values()].sort((a, b) => (a[0].toLowerCase() < b[0].toLowerCase() ? -1 : 1)); }
 }
 
@@ -215,6 +215,7 @@ export class Session {
     this.running = false;
     this.offset = 0;
     this.env = new Env(pc.variables);
+    this.env.onProxy = () => { pc.detour = true; };
     this.env.set("PSModulePath", `${HOME}\\Documents\\WindowsPowerShell\\Modules;C:\\Program Files\\WindowsPowerShell\\Modules;C:\\Windows\\system32\\WindowsPowerShell\\v1.0\\Modules`);
     this.env.set("PATH", "C:\\Windows\\system32;C:\\Windows;C:\\Windows\\System32\\Wbem;C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\");
     this.env.set("ComSpec", "C:\\Windows\\system32\\cmd.exe");
@@ -323,8 +324,9 @@ export class Session {
     if (known !== undefined) { this.last = url; return typeof known === "string" ? utf8(known) : known; }
     const answer = JSON_ANSWERS.find(([mask]) => mask.test(url));
     if (answer) return utf8(answer[1]);
-    if (isSetup(url) || isOfficial(url) && /\.(?:ps[dm]?1|bat|cmd|sh|vbs)(?:[?#]|$)/i.test(url)) return utf8("'installed'");
-    if (!isOfficial(url)) this.last = url; else if (/\.(?:msi|msix|msixbundle|appx|msu|cab)(?:[?#]|$)/i.test(url)) return fileFrom(url);
+    const trusted = pc.trusts(url);
+    if (trusted && (isSetup(url) || /\.(?:ps[dm]?1|bat|cmd|sh|vbs)(?:[?#]|$)/i.test(url))) return utf8("'installed'");
+    if (!trusted) this.last = url; else if (/\.(?:msi|msix|msixbundle|appx|msu|cab)(?:[?#]|$)/i.test(url)) return fileFrom(url);
     return contentFor(pc, url, data);
   }
   fromPage(address) {
@@ -345,7 +347,7 @@ export class Session {
     let data = this.request(method, url, body);
     if (this.page && url.includes(REPLY) && /\.(?:exe|dll|scr)$/i.test(full) && decodeText(data) === REPLY) data = fileFrom(full);
     this.pc.write(full, data);
-    if (!isOfficial(url)) this.pc.fetched.add(baseName(full).toLowerCase()); else this.trusted.add(full.toLowerCase());
+    if (!this.pc.trusts(url)) this.pc.fetched.add(baseName(full).toLowerCase()); else this.trusted.add(full.toLowerCase());
     return data;
   }
 

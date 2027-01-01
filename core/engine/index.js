@@ -116,11 +116,25 @@ function judgeReputation({ hashes, hosts, topics, feeds }, digests, texts) {
   return { signs, opinion: ["suspicious", "Listed address", listed([...found.keys()].slice(0, 3))] };
 }
 
-const isPythonStarter = (bytes) => { const end = bytes.subarray(-65536); for (let at = end.indexOf(0x4d); at >= 0; at = end.indexOf(0x4d, at + 1)) if (PYTHON_MARK.every((byte, i) => end[at + i] === byte)) return true; return false; };
+export function isPythonStarter(pe, bytes) {
+  const from = Math.max(0, bytes.length - 65536), view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
+  const programEnd = Math.max(0, ...pe.sections.map((s) => s.raw + s.rawSize));
+  for (let at = bytes.length - 24; at >= from; at--) {
+    if (!PYTHON_MARK.every((byte, i) => bytes[at + i] === byte)) continue;
+    const [size, list, listSize, version] = [8, 12, 16, 20].map((offset) => view.getUint32(at + offset));
+    if (version < 20 || version > 400 || listSize < 18 || list + listSize > size) continue;
+    for (const cookie of [88, 24]) {
+      const start = at + cookie - size, entry = start + list;
+      if (start < programEnd || entry + 18 > at) continue;
+      const entrySize = view.getUint32(entry);
+      if (entrySize >= 18 && entrySize <= listSize && /[a-zA-Z]/.test(String.fromCharCode(bytes[entry + 17]))) return true;
+    }
+  }
+  return false;
+}
 
 function judgeSimilarity({ alike, families }, pe, bytes) {
   const size = bytes.length;
-  if (pe && isPythonStarter(bytes)) return { signs: [], similar: [], family: null, opinion: ["none", "Only a starter for Python", "Every program packed with PyInstaller has the same outer part, so comparing it says nothing"] };
   if (!pe) return { signs: [], similar: [], family: null, opinion: ["none", "Not a Windows program", "This check compares Windows programs only"] };
   const best = new Map();
   for (const { kind, key } of fingerprints(shapeOfPe(pe, size))) {
@@ -137,12 +151,13 @@ function judgeSimilarity({ alike, families }, pe, bytes) {
   const solid = similar.filter(({ files }) => files >= 10).length;
   const wide = similar.filter(({ files }) => files >= 50).length;
   const isSure = solid >= 3 || wide >= 2;
-  const weight = isSure ? 100 : solid >= 2 ? 75 : similar.length > 1 ? 60 : solid ? 25 : 15;
+  const starter = isPythonStarter(pe, bytes), full = isSure ? 100 : solid >= 2 ? 75 : similar.length > 1 ? 60 : solid ? 25 : 15;
+  const weight = starter ? Math.min(full, 25) : full;
   const reason = `It shares ${listed(similar.map(({ kind }) => KIND_NAMES[kind]))} with at least ${similar[0].files} known malware files, and with no known clean file in our data.`;
   return {
     similar, family,
     signs: [{ id: "similar-malware", title: `It is built like known malware${family ? ` (${family})` : ""}`, detail: reason, weight, evidence: similar.map(({ kind, files, family: name }) => `${kind}: ${files}+ files${name ? `, ${name}` : ""}`) }],
-    opinion: [isSure ? "malicious" : weight >= 30 ? "suspicious" : "none", weight < 30 ? "One weak match" : family ?? "Similar to known malware", reason],
+    opinion: starter ? ["none", "Only a starter for Python", "Programs packed with PyInstaller share the same outer part, so this match is only a weak hint"] : [isSure ? "malicious" : weight >= 30 ? "suspicious" : "none", weight < 30 ? "One weak match" : family ?? "Similar to known malware", reason],
   };
 }
 

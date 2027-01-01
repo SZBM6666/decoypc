@@ -1,6 +1,6 @@
 import { md5, sha1, sha256 } from "./crypto.js";
 import { batchText } from "./batch.js";
-import { perform, performsItself } from "./commands.js";
+import { isDetour, perform, performsItself } from "./commands.js";
 import { makeZip } from "./downloads.js";
 import { conditional, conditionalWords, putCalls, QUIT } from "./jscript.js";
 import { Pattern } from "./pattern.js";
@@ -357,7 +357,7 @@ function schtasks(t) {
   return good(`SUCCESS${NL}`);
 }
 
-const TAKES = /^--(?:header|user-agent|user|referer|cookie|cookie-jar|max-time|connect-timeout|retry|retry-delay|retry-max-time|proxy|range|write-out|resolve|cacert|cert|key|limit-rate|dump-header|output-dir|config|interface|max-redirs|doh-url|proto|ciphers|stderr|trace|unix-socket|socks5\w*|proxy-user|max-filesize|speed-\w+)$/;
+const TAKES = /^--(?:header|user-agent|user|referer|cookie|cookie-jar|max-time|connect-timeout|retry|retry-delay|retry-max-time|proxy|range|write-out|resolve|connect-to|preproxy|dns-servers|cacert|cert|key|limit-rate|dump-header|output-dir|config|interface|max-redirs|doh-url|proto|ciphers|stderr|trace|unix-socket|socks5\w*|proxy-user|max-filesize|speed-\w+)$/;
 function curl(t) {
   const { session, args } = t, urls = [], sent = [];
   let to = null, method = null, get = false, form = false;
@@ -376,6 +376,7 @@ function curl(t) {
     else if (/^--data(?:-ascii)?$/.test(name)) sent.push(load(value(), true)); else if (name === "--data-binary") sent.push(load(value())); else if (name === "--data-raw" || name === "--json") sent.push(utf8(value()));
     else if (name === "--data-urlencode") { const v = value(), m = /^([^=@]*)@(.+)$/.exec(v); sent.push(m ? load(`@${m[2]}`) : utf8(v)); } else if (/^--form/.test(name)) sent.push(formPart(value())); else if (name === "--upload-file") { method ??= "PUT"; sent.push(load(`@${value()}`)); } else if (TAKES.test(name)) { const v = value(); if (/cookie$|header$/.test(name)) header(v); }
   };
+  if (isDetour(args)) session.pc.detour = true;
   for (let i = 1; i < args.length; i++) {
     const arg = args[i];
     if (arg.startsWith("--")) { const cut = arg.indexOf("="); long(cut < 0 ? arg : arg.slice(0, cut), () => (cut < 0 ? args[++i] ?? "" : arg.slice(cut + 1))); continue; }

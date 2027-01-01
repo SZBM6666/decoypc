@@ -133,9 +133,13 @@ export class FakePc {
     return false;
   }
 
+  noteMade(full) { for (const part of full.toLowerCase().split("\\").slice(1)) (this.madeNames ??= new Set()).add(part); }
+  trusts(url) { return !this.detour && isOfficial(url); }
+
   makeDirectory(path) {
     const full = this.normalize(path);
     this.directories.add(full.toLowerCase());
+    this.noteMade(full);
     this.log("file", "Created a folder", full);
   }
 
@@ -158,6 +162,7 @@ export class FakePc {
     if (before?.decoy?.id === "documents" && !new TextDecoder("latin1").decode(data).includes(before.decoy.marker)) this.damage(full);
     if (data[0] === 0x4d && data[1] === 0x5a && ![...this.files.values()].some((f) => f.path !== full && f.data?.length === data.length && f.data[0] === 0x4d && f.data.every((b, i) => b === data[i]))) (this.made ??= new Set()).add(full.toLowerCase());
     if (before?.data?.length && this.isItself(data) && !this.isItself(before.data) && (this.replaced ??= new Set()).add(full).size === 3) this.log("ransom", "Replaced your files with copies of itself", [...this.replaced].join("\n"), 4);
+    if (!this.files.has(full.toLowerCase())) this.noteMade(full);
     this.files.set(full.toLowerCase(), { path: full, data });
     this.carry(full, data);
     if (["program", "dotnet"].includes(this.runner) && WINDOWS_PLACE.test(full) && !isSameName(full, this.program) && this.isItself(data)) this.log("tamper", "Put a copy of itself under another name into the Windows folder", full, 2);
@@ -222,7 +227,7 @@ export class FakePc {
       const name = path.startsWith(folder + "\\") ? path.slice(folder.length + 1).split("\\")[0] : "";
       if (name && !found.has(name) && (mask.test(name) || full.endsWith("*.*"))) found.set(name, { name, directory: true, size: 0 });
     }
-    if (/[*?]/.test(full)) for (const name of found.keys()) if (name.length > 3) (this.toldNames ??= new Set()).add(name);
+    if (/[*?]/.test(full)) for (const name of found.keys()) if (name.length > 3 && !this.madeNames?.has(name)) (this.toldNames ??= new Set()).add(name);
     this.log("file", "Listed a folder", full);
     return [...found.values()];
   }
@@ -268,8 +273,9 @@ export class FakePc {
     if (!given || !/[\\/]/.test(given) && !(inside && /\.(?:exe|com|scr|bat|cmd)$/i.test(given)) || /%|\$/.test(given)) return;
     const full = this.normalize(/^(?:[a-z]:|[\\/])/i.test(given) ? given : `${folder}\\${given}`), low = full.toLowerCase(), names = [low, `${low}.exe`, `${low}.cmd`, `${low}.bat`];
     if (names.some((name) => this.files.has(name))) return;
-    const from = (this.asked ?? []).filter((url) => !isOfficial(url));
-    if (/^(?:javascript|python)$/.test(this.runner) && from.length && from.every(isProject)) { this.log("info", UNCHECKED, `${line.slice(0, 200)}\n${from.slice(0, 3).join("\n")}`, 0); return; }
+    const talks = this.events.filter((e) => e.kind === "network"), all = [...this.asked ?? [], ...talks.map((e) => /https?:\/\/\S+/i.exec(e.detail)?.[0] ?? "")];
+    const from = all.filter((url) => !this.trusts(url)), isComplete = !this.detour && (this.asked ?? []).length < 100 && this.events.length < 3000;
+    if (/^(?:javascript|python)$/.test(this.runner) && isComplete && from.length && from.every(isProject)) { this.log("info", UNCHECKED, `${line.slice(0, 200)}\n${from.slice(0, 3).join("\n")}`, 0); return; }
     const parts = low.split("\\").slice(1, -1);
     if (parts.some((part) => this.archives.has(part)) || [...this.unpackedTo].some((place) => low.startsWith(`${place}\\`))) this.log("remote-code", "Downloaded a program and started it", `${line.slice(0, 300)}\nIt comes out of an archive from the internet.`, 3);
   }

@@ -193,6 +193,7 @@ function web(e, p) {
   if (has(p.sessionvariable)) e.setVariable(str(p.sessionvariable).toLowerCase(), create(e, "Microsoft.PowerShell.Commands.WebRequestSession", []));
   if (/^(?:file:|[a-z]:\\)/i.test(url)) { const data = e.session.read(pathOf(e, url.replace(/^file:\/*/i, ""))) ?? new Uint8Array(); if (has(p.outfile)) e.session.write(pathOf(e, plainPath(p.outfile)), data); return [data, url]; }
   needUrl(url);
+  if (has(p.proxy) || sentHeaders(p.headers).some((l) => /^host\s*:/i.test(l))) e.pc.detour = true;
   if (has(p.outfile)) { if (sentHeaders(p.headers).length) e.session.headers = `${e.session.headers ?? ""}${sentHeaders(p.headers).join("\n")}\n`; return [e.session.download(url, pathOf(e, plainPath(p.outfile)), verb, body), url]; }
   return [webRequest(e, verb, url, body, p.headers), url];
 }

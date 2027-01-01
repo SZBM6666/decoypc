@@ -35,7 +35,7 @@ export function contentFor(pc, url, body = new Uint8Array()) {
   if (chain) return bytesOf(chain);
   const lookup = LOOKUPS.find(([address]) => address.test(url));
   if (lookup) return bytesOf(lookup[1]);
-  return /\.(?:zip|exe|dll|nupkg|whl|scr|pyd)(?:[?#]|$)/i.test(url) ? fileFrom(url) : bytesOf(REPLY);
+  return /\.(?:zip|exe|dll|nupkg|whl|scr|pyd)(?:[?#]|$)/i.test(url) ? fileFrom(url, pc.trusts(url)) : bytesOf(REPLY);
 }
 
 const findEnd = (data) => { for (let i = 0; i + 3 < data.length; i++) if (data[i] === 13 && data[i + 1] === 10 && data[i + 2] === 13 && data[i + 3] === 10) return i + 4; return -1; };

@@ -81,8 +81,8 @@ export function readZip(data) {
 }
 
 const PYTHON = (n) => ["python.exe", "pythonw.exe", "python3.dll", `python3${n}.dll`, `python3${n}.zip`, `python3${n}._pth`, "vcruntime140.dll", "vcruntime140_1.dll", "libffi-8.dll", "libssl-3.dll", "libcrypto-3.dll", "sqlite3.dll", "_ssl.pyd", "_socket.pyd", "_ctypes.pyd", "_sqlite3.pyd", "_hashlib.pyd", "_bz2.pyd", "_lzma.pyd", "select.pyd", "pyexpat.pyd", "unicodedata.pyd", "LICENSE.txt"];
-export function fileFrom(url) {
-  const path = url.replace(/[?#].*$/, ""), last = path.split("/").pop(), official = isOfficial(url), mark = official ? "official file" : REPLY;
+export function fileFrom(url, official = isOfficial(url)) {
+  const path = url.replace(/[?#].*$/, ""), last = path.split("/").pop(), mark = official ? "official file" : REPLY;
   const program = (name) => (/\.(?:exe|dll|pyd|scr|sys)$/i.test(name) ? join(text("MZ\x90\0"), text(mark), new Uint8Array(4096)) : /\._pth$/.test(name) ? text(`${name.replace("._pth", ".zip")}\r\n.\r\n\r\n#import site\r\n`) : text(mark));
   if (/\.(?:zip|nupkg|whl|jar)$/i.test(last)) {
     const python = last.match(/^python-3\.(\d+)[\w.]*-embed/i), node = last.match(/^(node-v[\w.-]+)\.zip$/i);

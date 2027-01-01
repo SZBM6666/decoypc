@@ -19,7 +19,7 @@ test("a program inside unpacked memory is found, random bytes that start alike a
 });
 
 test("an ordinary program that another one unpacks is no bad sign", async () => {
-  assert.deepEqual(await inspectCarried([{ name: "C:\\a.exe", bytes: fixture("parent64") }], []), []);
+  assert.deepEqual(await inspectCarried([{ name: "C:\\a.exe", bytes: fixture("parent64") }], []), { found: [], missed: 0 });
 });
 
 test("a program remembers the programs that it wrote, also when it deletes them", () => {
@@ -34,4 +34,9 @@ test("unpacked malware decides the verdict", () => {
   const verdict = (severity) => { const pc = new FakePc("a.exe"); pc.log("hidden-program", "Unpacked a program", "", severity); return judge(pc); };
   assert.equal(verdict(3), "suspicious");
   assert.equal(verdict(4), "danger");
+});
+
+test("many small programs do not hide the ones that were left out", async () => {
+  const many = Array.from({ length: 70 }, (_, i) => { const bytes = new Uint8Array(plain.length + i); bytes.set(plain); return { name: `C:\\${i}.dll`, bytes }; });
+  assert.ok((await inspectCarried(many, [])).missed >= 10);
 });

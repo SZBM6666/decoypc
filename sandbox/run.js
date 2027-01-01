@@ -163,7 +163,9 @@ async function lookInside(pc, bytes, regions) {
   const carried = [...(pc.carried ?? [])].filter(([, data]) => !isKnown(data) && !latin1(data.subarray(0, 300)).includes(REPLY));
   if (!carried.length && !regions.length) return;
   const { inspectCarried } = await import("../core/second-look.js");
-  for (const { title, detail, severity } of await inspectCarried(carried.map(([name, data]) => ({ name, bytes: data })), regions)) pc.log("hidden-program", title, detail, severity);
+  const { found, missed } = await inspectCarried(carried.map(([name, data]) => ({ name, bytes: data })), regions);
+  for (const { title, detail, severity } of found) pc.log("hidden-program", title, detail, severity);
+  if (missed) pc.log("info", "Carries more programs than we could check", `${missed} of them ${missed === 1 ? "was" : "were"} not fully checked. Check them one by one if you don't trust this file.`);
 }
 
 async function runPythonChild(pc, result, { path, python, code }, before, milliseconds) {

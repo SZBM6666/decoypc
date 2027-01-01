@@ -3,6 +3,7 @@ import { scan } from "./engine/index.js";
 import { predict } from "../ai/predict.js";
 
 const MAX_PROGRAMS = 6;
+const MAX_COMPARED = 60;
 const MAX_BYTES = 24 * 1024 * 1024;
 const MAX_TIME = 12000;
 
@@ -25,22 +26,29 @@ export function findPrograms(region) {
   return found;
 }
 
-export async function judgeCarried(name, bytes) {
-  const [{ signs, trusted }, opinion] = await Promise.all([scan({ name, bytes, type: "Windows program", isInner: true }), predict(bytes)]);
-  return { name, trusted, sign: signs.find((s) => s.weight >= 60) ?? null, sure: signs.some((s) => s.weight >= 100), opinion };
-}
+const STARTS = /\.(?:exe|scr|com|pif)$/i;
+const MEMORY = "a program that it unpacked in memory";
+const isFirst = ({ name }) => name === MEMORY || STARTS.test(name);
 
 export async function inspectCarried(programs, regions) {
-  const list = [...programs, ...regions.flatMap(findPrograms).map((bytes) => ({ name: "a program that it unpacked in memory", bytes }))];
-  const until = performance.now() + MAX_TIME, seen = [], out = [];
-  for (const { name, bytes } of list.sort((a, b) => a.bytes.length - b.bytes.length)) {
-    if (seen.length >= MAX_PROGRAMS || performance.now() > until) break;
-    if (bytes.length > MAX_BYTES || seen.some((other) => other.length === bytes.length && other.every((byte, i) => byte === bytes[i]))) continue;
-    seen.push(bytes);
-    const { trusted, sign, sure, opinion } = await judgeCarried(name, bytes);
+  const until = performance.now() + MAX_TIME, found = [...regions.flatMap(findPrograms).map((bytes) => ({ name: MEMORY, bytes })), ...programs];
+  const different = found.filter(({ bytes }, i) => !found.slice(0, i).some((other) => other.bytes.length === bytes.length && other.bytes.every((byte, n) => byte === bytes[n])));
+  const list = different.sort((a, b) => isFirst(b) - isFirst(a) || b.bytes.length - a.bytes.length), small = list.filter(({ bytes }) => bytes.length <= MAX_BYTES);
+  const out = [], unknown = [];
+  let compared = 0, asked = 0;
+  for (const { name, bytes } of small.slice(0, MAX_COMPARED)) {
+    if (performance.now() > until) break;
+    compared++;
+    const { signs, trusted } = await scan({ name, bytes, type: "Windows program", isInner: true }), sign = signs.find((s) => s.weight >= 60);
     if (trusted) continue;
-    if (sign) out.push({ title: "Unpacked a program that matches known malware", detail: `${name}. ${sign.title}. ${sign.detail}`, severity: sure ? 4 : 3 });
-    else if (opinion?.label === "malicious") out.push({ title: "Unpacked a program that resembles malware", detail: `${name}. The AI model compares it with programs that it learned from, and it can be wrong.`, severity: 3 });
+    if (sign) out.push({ title: "Unpacked a program that matches known malware", detail: `${name}. ${sign.title}. ${sign.detail}`, severity: signs.some((s) => s.weight >= 100) ? 4 : 3 });
+    else unknown.push({ name, bytes });
   }
-  return out;
+  for (const { name, bytes } of unknown.slice(0, MAX_PROGRAMS)) {
+    if (performance.now() > until) break;
+    asked++;
+    if ((await predict(bytes))?.label === "malicious") out.push({ title: "Unpacked a program that resembles malware", detail: `${name}. The AI model compares it with programs that it learned from, and it can be wrong.`, severity: 3 });
+  }
+  const missed = list.length - compared + unknown.length - asked;
+  return { found: out, missed };
 }

@@ -7,12 +7,13 @@ import { DATA as CAPABILITIES } from "../core/engine/data/capabilities.js";
 import { DATA as REPUTATION } from "../core/engine/data/reputation.js";
 import { DATA as RULES } from "../core/engine/data/rules.js";
 import { DATA as SIMILARITY } from "../core/engine/data/similarity.js";
-import { scan, scanMemory } from "../core/engine/index.js";
+import { isPythonStarter, scan, scanMemory } from "../core/engine/index.js";
 import { findKey, KEY_SPACE, packKeys, unpackKeys } from "../core/engine/keys.js";
 import { addOpinions, emptyOpinions, finishOpinions } from "../core/engine/opinions.js";
 import { fromBase64, unpackJson } from "../core/engine/packed.js";
 import { famousName, isKnownPublisher } from "../core/engine/publishers.js";
 import { RuleSet } from "../core/engine/rules.js";
+import { parsePe } from "../core/pe.js";
 import { compileCapability } from "../tools/capa.mjs";
 import { compileYara } from "../tools/yara.mjs";
 
@@ -198,10 +199,14 @@ test("A changed file loses its signature", { skip: !existsSync(SIGNED) }, async 
   assert.equal(changed.trusted, null);
 });
 
-test("the outer part of a packed Python program is not compared, because all of them share it", async () => {
-  const bytes = fakeProgram();
-  const packed = new Uint8Array([...bytes, 0x4d, 0x45, 0x49, 0x0c, 0x0b, 0x0a, 0x0b, 0x0e, ...new Array(80).fill(0)]);
+test("a shared outer part is only a weak hint for a real packed Python program, and a bare mark changes nothing", async () => {
+  const bytes = fakeProgram(), number = (value) => [value >>> 24, (value >>> 16) & 255, (value >>> 8) & 255, value & 255], mark = [0x4d, 0x45, 0x49, 0x0c, 0x0b, 0x0a, 0x0b, 0x0e];
+  const list = [...number(32), ...number(0), ...number(4), ...number(4), 0, 0x73, ...new Array(14).fill(0)];
+  const packed = new Uint8Array([...bytes, 1, 2, 3, 4, ...list, ...mark, ...number(4 + list.length + 88), ...number(4), ...number(list.length), ...number(312), ...new Array(64).fill(0)]);
   const label = async (program) => (await scan({ name: "a.exe", bytes: program, type: "Windows program" })).engines.find((e) => e.id === "similarity").label;
-  assert.equal(await label(packed), "Only a starter for Python");
-  assert.notEqual(await label(bytes), "Only a starter for Python");
+  const plain = await label(bytes);
+  assert.ok([plain, "Only a starter for Python"].includes(await label(packed)));
+  for (const tail of [new Array(80).fill(0), [...number(5000), ...number(1), ...number(2), ...number(312), ...new Array(64).fill(0)]]) assert.equal(await label(new Uint8Array([...bytes, ...mark, ...tail])), plain);
+  assert.equal(isPythonStarter(parsePe(packed), packed), true);
+  for (const tail of [new Array(80).fill(0), [...number(5000), ...number(1), ...number(20), ...number(312), ...new Array(64).fill(0)]]) { const made = new Uint8Array([...bytes, ...mark, ...tail]); assert.equal(isPythonStarter(parsePe(made), made), false); }
 });

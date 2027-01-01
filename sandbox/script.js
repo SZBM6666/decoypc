@@ -14,6 +14,7 @@ import { JS_WORLD, LUA_WORLD } from "./worlds.js";
 
 const TIME = 8000;
 const ABLE = /\b(?:child_process|subprocess|socket|urllib|requests|os\.system|Popen|execSync|spawn|powershell|curl|wget|urlopen|XMLHttpRequest|axios|fetch)\b|https?:\/\//;
+const ABLE_ANYWHERE = new RegExp(ABLE.source.replaceAll("\\b", ""));
 const SCRIPT_FILE = /\.(?:lua|luau|js|mjs|cjs|json|ts|pyw?)$/i;
 const HOME_COUNTRIES = /^(?:RU|BY|KZ|UA|UZ|TJ|TM|KG|AM|AZ|GE|MD|CN|KP|IR|HU)$/;
 const COUNTRY_SITE = /^https?:\/\/(?:[\w-]+\.)*(?:ip-api\.com|ipinfo\.io|ipapi\.co|ipwho\.is|ipwhois\.app|freegeoip\.\w+|geoplugin\.net|ip\.sb)(?:[:/?]|$)/i;
@@ -53,9 +54,13 @@ export function host(pc) {
     if (pc.neighbours?.has(full.toLowerCase()) && !SCRIPT_FILE.test(full)) taken.set(full.split("\\").pop(), full);
   };
   const plain = new Map(), textOf = (path) => { if (!plain.has(path)) { const data = pc.read(path); plain.set(path, data && data.length < 4000000 ? squeeze(new TextDecoder().decode(data)) : ""); } return plain.get(path); };
+  const unescaped = (text) => text.replace(/\\[nrt]?/g, "");
   const written = (code) => {
-    const lines = code.split("\n").map(squeeze).filter((line) => line.length > 24).sort((a, b) => b.length - a.length).slice(0, 5).map((line) => line.replace(/\\/g, "").slice(0, 120)), texts = `${pc.ownCode ?? ""}\n${scripts()}`.replace(/\\[nrt]?/g, "");
-    return lines.filter((line) => texts.includes(line)).length * 2 >= lines.length;
+    const texts = unescaped(`${pc.ownCode ?? ""}\n${scripts()}`);
+    if (texts.includes(unescaped(squeeze(code)))) return true;
+    const lines = code.split("\n").map((line) => unescaped(squeeze(line))).filter((line) => line.length > 8 && !/^(?:#|\/\/|\*)/.test(line)).sort((a, b) => b.length - a.length);
+    const able = lines.filter((line) => ABLE_ANYWHERE.test(line)), long = lines.slice(0, 150), size = (list) => list.reduce((sum, { length }) => sum + length, 0);
+    return lines.length > 0 && able.length <= 300 && able.every((line) => texts.includes(line)) && size(long.filter((line) => texts.includes(line))) >= size(long) * 0.9;
   };
   let judged = 0;
   const wasHidden = (code) => {

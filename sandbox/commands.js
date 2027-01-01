@@ -1,15 +1,18 @@
-import { fileFrom, isOfficial, readZip } from "./downloads.js";
+import { fileFrom, readZip } from "./downloads.js";
 
 const words = (line) => [...line.matchAll(/(?:"((?:\\"|[^"])*)"|'([^']*)'|[^\s"'])+/g)].map((m) => m[0].replace(/\\"/g, "\0").replace(/"([^"]*)"|'([^']*)'/g, (_, a, b) => a ?? b).replace(/\0/g, '"'));
 const nameOf = (word = "") => word.split(/[\\/]/).pop().toLowerCase().replace(/\.(?:exe|com)$/, "");
 const WEB = /^(?:https?|ftp):\/\//i;
 const lastName = (url) => url.replace(/[?#].*$/, "").split("/").pop() || "index.html";
 
+const DETOUR = /^(?:-[fgiIjklLNOsSvZ#0-9]*[xK]|--(?:proxy|preproxy|socks\w*|resolve|connect-to|config|unix-socket|abstract-unix-socket|doh-url|dns-servers)(?:=|$))/;
+export const isDetour = (args) => args.some((arg, i) => DETOUR.test(arg) || (/^(?:-\w*H|--header)/.test(arg) && /^(?:-\w*H|--header=?)?\s*host\s*:/i.test(/^(?:-\w*H|--header)$/.test(arg) ? args[i + 1] ?? "" : arg)));
+
 function download(pc, url, to) {
   pc.send(`GET ${url}`);
   const known = pc.replies?.get(url);
-  pc.write(to, known === undefined ? fileFrom(url) : typeof known === "string" ? new TextEncoder().encode(known) : known);
-  if (!isOfficial(url) && /\.(?:exe|dll|scr|com|bat|cmd|ps1|vbs|js|jar|py|pyw|pyd|msi)$/i.test(to)) pc.fetched.add(pc.normalize(to).split("\\").pop().toLowerCase());
+  pc.write(to, known === undefined ? fileFrom(url, pc.trusts(url)) : typeof known === "string" ? new TextEncoder().encode(known) : known);
+  if (!pc.trusts(url) && /\.(?:exe|dll|scr|com|bat|cmd|ps1|vbs|js|jar|py|pyw|pyd|msi)$/i.test(to)) pc.fetched.add(pc.normalize(to).split("\\").pop().toLowerCase());
 }
 function extract(pc, from, to) {
   const file = pc.lookup(from);
@@ -26,6 +29,7 @@ function sendFile(pc, url, value) {
 function curl(pc, args) {
   let to = null, method = "GET";
   const urls = [], sent = [];
+  if (isDetour(args)) pc.detour = true;
   for (let i = 1; i < args.length; i++) {
     const arg = args[i];
     if (WEB.test(arg)) urls.push(arg);
