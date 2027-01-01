@@ -28,14 +28,14 @@ const LOOKUPS = [
   [/^https?:\/\/(?:[\w-]+\.)*(?:ipify\.org|icanhazip\.com|ifconfig\.(?:me|co)|checkip\.(?:amazonaws\.com|dyndns\.org)|ident\.me|ipecho\.net|myexternalip\.com)(?:[:/?]|$)|^https?:\/\/(?:ipinfo\.io|api\.ip\.sb)(?::\d+)?\/ip\b/i, ADDRESS],
   [/^https?:\/\/(?:[\w-]+\.)*(?:ip-api\.com|ipinfo\.io|ipapi\.co|ipwho\.is|ipwhois\.app|freegeoip\.\w+|geoplugin\.net|ip\.sb)(?:[:/?]|$)/i, PLACE],
 ];
-export function contentFor(pc, url, body = new Uint8Array()) {
+export function contentFor(pc, url, body = new Uint8Array(), isDirect = true) {
   const known = pc.replies?.get(url);
   if (known !== undefined) return typeof known === "string" ? new TextEncoder().encode(known) : known;
   const chain = chainAnswer(pc, url, latin(body.subarray(0, 100000)));
   if (chain) return bytesOf(chain);
   const lookup = LOOKUPS.find(([address]) => address.test(url));
   if (lookup) return bytesOf(lookup[1]);
-  return /\.(?:zip|exe|dll|nupkg|whl|scr|pyd)(?:[?#]|$)/i.test(url) ? fileFrom(url, pc.trusts(url)) : bytesOf(REPLY);
+  return /\.(?:zip|exe|dll|nupkg|whl|scr|pyd)(?:[?#]|$)/i.test(url) ? fileFrom(url, isDirect && pc.trusts(url)) : bytesOf(REPLY);
 }
 
 const findEnd = (data) => { for (let i = 0; i + 3 < data.length; i++) if (data[i] === 13 && data[i + 1] === 10 && data[i + 2] === 13 && data[i + 3] === 10) return i + 4; return -1; };
@@ -92,6 +92,7 @@ export class Conversation {
     }
     for (let n = 0; n < 50 && this.waiting.length; n++) if (!this.request()) break;
   }
+  reaches(url) { const wanted = /^https?:\/\/([^/:]+)/i.exec(url)?.[1]; return Boolean(wanted) && wanted.toLowerCase() === String(this.tls?.name ?? this.host).toLowerCase(); }
   request() {
     const end = findEnd(this.waiting);
     if (end < 0) return false;
@@ -101,7 +102,7 @@ export class Conversation {
     this.waiting = this.waiting.slice(next);
     const named = head.match(/^host:[^\S\r\n]*(\S+)/im)?.[1] ?? this.tls?.name ?? this.host, host = isReadable(named ?? "") ? named : "unreadable-address", url = /^https?:/i.test(path) ? path : `${this.tls ? "https" : "http"}://${host}${/^[!-~]*$/.test(path) ? path : ""}`;
     this.pc.send(`${method} ${url}`, body.length ? body : /decoy|authorization|cookie/i.test(head) ? head : "");
-    const content = contentFor(this.pc, url, body), json = content[0] === 123 || content[0] === 91, last = /^connection:\s*close/im.test(head);
+    const content = contentFor(this.pc, url, body, this.reaches(url)), json = content[0] === 123 || content[0] === 91, last = /^connection:\s*close/im.test(head);
     this.put(joined(bytesOf(`HTTP/1.1 200 OK\r\nContent-Type: ${json ? "application/json" : "text/plain"}\r\nContent-Length: ${content.length}\r\nConnection: ${last ? "close" : "keep-alive"}\r\n\r\n`), method === "HEAD" ? new Uint8Array() : content));
     this.answers++;
     return true;

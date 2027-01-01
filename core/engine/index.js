@@ -152,12 +152,12 @@ function judgeSimilarity({ alike, families }, pe, bytes) {
   const wide = similar.filter(({ files }) => files >= 50).length;
   const isSure = solid >= 3 || wide >= 2;
   const starter = isPythonStarter(pe, bytes), full = isSure ? 100 : solid >= 2 ? 75 : similar.length > 1 ? 60 : solid ? 25 : 15;
-  const weight = starter ? Math.min(full, 25) : full;
+  const weight = starter && !isSure ? Math.min(full, 25) : full;
   const reason = `It shares ${listed(similar.map(({ kind }) => KIND_NAMES[kind]))} with at least ${similar[0].files} known malware files, and with no known clean file in our data.`;
   return {
     similar, family,
     signs: [{ id: "similar-malware", title: `It is built like known malware${family ? ` (${family})` : ""}`, detail: reason, weight, evidence: similar.map(({ kind, files, family: name }) => `${kind}: ${files}+ files${name ? `, ${name}` : ""}`) }],
-    opinion: starter ? ["none", "Only a starter for Python", "Programs packed with PyInstaller share the same outer part, so this match is only a weak hint"] : [isSure ? "malicious" : weight >= 30 ? "suspicious" : "none", weight < 30 ? "One weak match" : family ?? "Similar to known malware", reason],
+    opinion: starter && !isSure ? ["none", "Only a starter for Python", "Programs packed with PyInstaller share the same outer part, so this match is only a weak hint"] : [isSure ? "malicious" : weight >= 30 ? "suspicious" : "none", weight < 30 ? "One weak match" : family ?? "Similar to known malware", reason],
   };
 }
 

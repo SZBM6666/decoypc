@@ -5,8 +5,9 @@ const nameOf = (word = "") => word.split(/[\\/]/).pop().toLowerCase().replace(/\
 const WEB = /^(?:https?|ftp):\/\//i;
 const lastName = (url) => url.replace(/[?#].*$/, "").split("/").pop() || "index.html";
 
-const DETOUR = /^(?:-[fgiIjklLNOsSvZ#0-9]*[xK]|--(?:proxy|preproxy|socks\w*|resolve|connect-to|config|unix-socket|abstract-unix-socket|doh-url|dns-servers)(?:=|$))/;
-export const isDetour = (args) => args.some((arg, i) => DETOUR.test(arg) || (/^(?:-\w*H|--header)/.test(arg) && /^(?:-\w*H|--header=?)?\s*host\s*:/i.test(/^(?:-\w*H|--header)$/.test(arg) ? args[i + 1] ?? "" : arg)));
+const ALONE = "[^-HAuebcmrwEDCPQtyYzUodFTX]*";
+const DETOUR = new RegExp(`^(?:-${ALONE}[xK]|--(?:prox|prepro|socks|reso|connect-to(?:=|$)|conf|unix-|abstract-|doh|dns-))`), HEADER = new RegExp(`^(?:-${ALONE}H|--header=?)([\\s\\S]*)$`);
+export const isDetour = (args) => args.some((arg, i) => { const header = HEADER.exec(arg); return DETOUR.test(arg) || Boolean(header) && /^\s*(?:host\s*[:;]|@)/i.test(header[1] || (args[i + 1] ?? "")); });
 
 function download(pc, url, to) {
   pc.send(`GET ${url}`);

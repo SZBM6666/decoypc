@@ -58,7 +58,7 @@ export function host(pc) {
   const written = (code) => {
     const texts = unescaped(`${pc.ownCode ?? ""}\n${scripts()}`);
     if (texts.includes(unescaped(squeeze(code)))) return true;
-    const lines = code.split("\n").map((line) => unescaped(squeeze(line))).filter((line) => line.length > 8 && !/^(?:#|\/\/|\*)/.test(line)).sort((a, b) => b.length - a.length);
+    const lines = code.split(/\r\n|[\n\r\u2028\u2029]/).map((line) => unescaped(squeeze(line))).filter((line) => line.length > 8).sort((a, b) => b.length - a.length);
     const able = lines.filter((line) => ABLE_ANYWHERE.test(line)), long = lines.slice(0, 150), size = (list) => list.reduce((sum, { length }) => sum + length, 0);
     return lines.length > 0 && able.length <= 300 && able.every((line) => texts.includes(line)) && size(long.filter((line) => texts.includes(line))) >= size(long) * 0.9;
   };

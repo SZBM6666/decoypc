@@ -61,6 +61,7 @@ export class FakePc {
     for (const decoy of DECOYS) for (const path of decoy.paths) this.files.set(path.toLowerCase(), { path, data: decoy.data.slice(), decoy });
     for (const folder of ["Mozilla\\Firefox", "Thunderbird"]) this.files.set(`${HOME}\\AppData\\Roaming\\${folder}\\profiles.ini`.toLowerCase(), { path: `${HOME}\\AppData\\Roaming\\${folder}\\profiles.ini`, data: text("[Profile0]\r\nName=default-release\r\nIsRelative=1\r\nPath=Profiles/demo.default-release\r\nDefault=1\r\n\r\n[General]\r\nStartWithLastProfile=1\r\nVersion=2\r\n") });
     for (const name of ["ntdll.dll", "kernel32.dll", ...WINDOWS_PROGRAMS.map((n) => `${n}.exe`)]) this.files.set(`c:\\windows\\system32\\${name}`.toLowerCase(), { path: `C:\\Windows\\System32\\${name}`, data: text("MZ") });
+    this.givenNames = new Set([...this.files.keys()].flatMap((path) => path.split("\\").slice(1)));
   }
 
   log(kind, title, detail = "", severity = 0) {
@@ -133,13 +134,12 @@ export class FakePc {
     return false;
   }
 
-  noteMade(full) { for (const part of full.toLowerCase().split("\\").slice(1)) (this.madeNames ??= new Set()).add(part); }
+  watchProxy(line) { if (/\bnetsh(?:\.exe)?\b[^\n]*\bwinhttp\b[^\n]*\b(?:set|import)\b|\bbitsadmin(?:\.exe)?\b[^\n]*\bset(?:proxysettings|customheaders)\b/i.test(line)) this.detour = true; }
   trusts(url) { return !this.detour && isOfficial(url); }
 
   makeDirectory(path) {
     const full = this.normalize(path);
     this.directories.add(full.toLowerCase());
-    this.noteMade(full);
     this.log("file", "Created a folder", full);
   }
 
@@ -162,7 +162,7 @@ export class FakePc {
     if (before?.decoy?.id === "documents" && !new TextDecoder("latin1").decode(data).includes(before.decoy.marker)) this.damage(full);
     if (data[0] === 0x4d && data[1] === 0x5a && ![...this.files.values()].some((f) => f.path !== full && f.data?.length === data.length && f.data[0] === 0x4d && f.data.every((b, i) => b === data[i]))) (this.made ??= new Set()).add(full.toLowerCase());
     if (before?.data?.length && this.isItself(data) && !this.isItself(before.data) && (this.replaced ??= new Set()).add(full).size === 3) this.log("ransom", "Replaced your files with copies of itself", [...this.replaced].join("\n"), 4);
-    if (!this.files.has(full.toLowerCase())) this.noteMade(full);
+    if (/\\[._]curlrc$|\\drivers\\etc\\hosts$/i.test(full)) this.detour = true;
     this.files.set(full.toLowerCase(), { path: full, data });
     this.carry(full, data);
     if (["program", "dotnet"].includes(this.runner) && WINDOWS_PLACE.test(full) && !isSameName(full, this.program) && this.isItself(data)) this.log("tamper", "Put a copy of itself under another name into the Windows folder", full, 2);
@@ -181,7 +181,7 @@ export class FakePc {
   }
 
   carry(name, data) {
-    if (data?.length >= 1024 && data[0] === 0x4d && data[1] === 0x5a) (this.carried ??= new Map()).set(name, data);
+    if (data?.length >= 1024 && data[0] === 0x4d && data[1] === 0x5a) { this.carried ??= new Map(); if (this.carried.size < 400 || this.carried.has(name)) this.carried.set(name, data); else this.uncarried = (this.uncarried ?? 0) + 1; }
   }
 
   isItself(data) {
@@ -227,7 +227,7 @@ export class FakePc {
       const name = path.startsWith(folder + "\\") ? path.slice(folder.length + 1).split("\\")[0] : "";
       if (name && !found.has(name) && (mask.test(name) || full.endsWith("*.*"))) found.set(name, { name, directory: true, size: 0 });
     }
-    if (/[*?]/.test(full)) for (const name of found.keys()) if (name.length > 3 && !this.madeNames?.has(name)) (this.toldNames ??= new Set()).add(name);
+    if (/[*?]/.test(full)) for (const name of found.keys()) if (name.length > 3 && this.givenNames.has(name)) (this.toldNames ??= new Set()).add(name);
     this.log("file", "Listed a folder", full);
     return [...found.values()];
   }
@@ -309,6 +309,7 @@ export class FakePc {
 
   run(command, depth = 0) {
     let shown = command.trim();
+    this.watchProxy(shown);
     const encoded = shown.match(/-e(?:nc|ncodedcommand|c)?\s+([A-Za-z0-9+/=]{16,})/i);
     if (encoded) {
       try { shown += `\nDecoded: ${atob(encoded[1]).replace(/\0/g, "")}`; } catch {}
@@ -345,6 +346,7 @@ export class FakePc {
 
   setRegistry(key, name, value) {
     const full = `${key}\\${name}`;
+    if (/\\Internet Settings(?:\\|$)/i.test(key) && /^(?:ProxyServer|AutoConfigURL|ProxyEnable)$/i.test(name) && value) this.detour = true;
     this.registry.set(full.toLowerCase(), value);
     const place = HIDDEN_STARTS.findIndex((pattern) => pattern.test(full));
     if (place >= 0 && (value || place === 1)) { this.hiddenStarts = (this.hiddenStarts ?? new Set()).add(place); if (this.hiddenStarts.size === 2) this.log("evasion", "Placed itself in two hidden places from where Windows starts programs", full, 2); }

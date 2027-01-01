@@ -420,6 +420,7 @@ function certutil(t) {
 }
 
 function bitsadmin(t) {
+  t.session.pc.watchProxy(t.line);
   const at = t.args.findIndex((a) => WEB.test(a)), then = t.args.findIndex((a) => /setnotifycmdline/i.test(a));
   if (at > 0 && t.args[at + 1]) t.session.download(t.args[at], t.session.resolve(t.args[at + 1], t.proc.cwd));
   if (then > 0) start(t.session, t.args.slice(then + 2).filter((a) => !/^null$/i.test(a)).join(" "), t.proc);
@@ -460,6 +461,7 @@ function serviceControl(t) {
 }
 
 function netsh(t) {
+  t.session.pc.watchProxy(t.line);
   const { session } = t;
   if (/advfirewall[\s\S]*\bstate\s+off|firewall\s+set\s+opmode[\s\S]*disable/i.test(t.line)) weaken(session.pc, t.line);
   if (!/wlan\s+(?:show\s+profile|export)/i.test(t.line)) return good(`Ok.${NL}`);

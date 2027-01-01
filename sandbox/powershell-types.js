@@ -265,6 +265,7 @@ export const sentHeaders = (h) => (h instanceof Hash ? h.pairs().map(([k, v]) =>
 export const needUrl = (url) => { if (!str(url).trim()) throw fault('Exception: "Value cannot be null. Parameter name: address"', "System.ArgumentNullException"); return str(url); };
 export function webRequest(e, verb, url, body = "", headers = null) {
   needUrl(url);
+  if (sentHeaders(headers).some((l) => /^host\s*:/i.test(l))) e.pc.detour = true;
   const lines = sentHeaders(headers).filter((l) => !/^(?:user-agent|accept|content-type|cache-control|pragma|host|referer|connection|accept-\w+)\s*:/i.test(l)).join("\n");
   const data = typeof body === "string" ? utf8(body) : body, all = lines && (data.length || /[A-Za-z0-9+/=_.-]{24}/.test(lines)) && e.session.hider.reveal(lines).length + lines.length < 4000000 ? lines : "";
   if (all && /DECOY|decoy|[A-Za-z0-9+/]{40}/.test(all)) { const joined = new Uint8Array(data.length + all.length + 1); joined.set(data); joined[data.length] = 10; joined.set(fromLatin1(all), data.length + 1); return e.session.request(verb, url, joined); }
@@ -292,7 +293,7 @@ function httpClient(e) {
 }
 function oldRequest(e, address) {
   const url = str(address), body = stream(e, { name: "System.Net.ConnectStream" }), headers = headersOf(e);
-  const made = new Com("System.Net.HttpWebRequest", { Method: "GET", ContentType: "", ContentLength: 0, UserAgent: "", Accept: "", Timeout: 100000, Headers: headers, Proxy: null, Credentials: null, AllowAutoRedirect: true, KeepAlive: true, RequestUri: uri(url), ServicePoint: new Bag("ServicePoint"), CookieContainer: null, GetRequestStream: () => body, GetResponse: () => { const data = webRequest(e, str(made.get("Method")), url, body.st.data.slice(0, body.st.size), headers); return new Com("System.Net.HttpWebResponse", { StatusCode: new Word("System.Net.HttpStatusCode", "OK", 200), StatusDescription: "OK", ContentLength: data.length, ContentType: "text/html", ResponseUri: uri(url), Headers: headersOf(e), GetResponseStream: () => stream(e, { data, name: "System.Net.ConnectStream" }), GetResponseHeader: () => "", Close: () => undefined, Dispose: () => undefined }); }, GetResponseAsync: () => task(made.get("GetResponse")), Abort: () => undefined });
+  const made = new Com("System.Net.HttpWebRequest", { Method: "GET", ContentType: "", ContentLength: 0, UserAgent: "", Accept: "", Timeout: 100000, Headers: headers, Proxy: null, Credentials: null, AllowAutoRedirect: true, KeepAlive: true, RequestUri: uri(url), ServicePoint: new Bag("ServicePoint"), CookieContainer: null, GetRequestStream: () => body, GetResponse: () => { if (made.has("Host") && str(made.get("Host"))) e.pc.detour = true; const data = webRequest(e, str(made.get("Method")), url, body.st.data.slice(0, body.st.size), headers); return new Com("System.Net.HttpWebResponse", { StatusCode: new Word("System.Net.HttpStatusCode", "OK", 200), StatusDescription: "OK", ContentLength: data.length, ContentType: "text/html", ResponseUri: uri(url), Headers: headersOf(e), GetResponseStream: () => stream(e, { data, name: "System.Net.ConnectStream" }), GetResponseHeader: () => "", Close: () => undefined, Dispose: () => undefined }); }, GetResponseAsync: () => task(made.get("GetResponse")), Abort: () => undefined });
   return made;
 }
 function socket(e, kind, host, port) {

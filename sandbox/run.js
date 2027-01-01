@@ -150,7 +150,7 @@ export async function runInFakePc(name, bytes, { onEvent = () => {}, pause = asy
     await runLaunched(pc, result, { pause, milliseconds: room, before });
   }
   if (pc.drivers?.length) await (await import("./makers.js")).settleDrivers(pc);
-  if (["program", "dotnet"].includes(runner) && judge(pc) !== "danger" && result.worst !== "danger") await lookInside(pc, bytes, result.regions ?? []);
+  if (["program", "dotnet"].includes(runner) && judge(pc) !== "danger" && result.worst !== "danger") { const unreached = await lookInside(pc, bytes, result.regions ?? []); if (unreached) result.unreached = [result.unreached, unreached].filter(Boolean).join(" "); }
   const { worst, regions, ...told } = result, summary = summarize(pc);
   return { ...told, ...summary, verdict: RANK[worst] > RANK[summary.verdict] ? worst : summary.verdict };
 }
@@ -161,11 +161,13 @@ async function lookInside(pc, bytes, regions) {
   const own = [bytes, ...[...pc.neighbours].map((path) => pc.files.get(path)?.data)];
   const isKnown = (data) => own.some((known) => known?.length === data.length && data.every((byte, i) => byte === known[i]));
   const carried = [...(pc.carried ?? [])].filter(([, data]) => !isKnown(data) && !latin1(data.subarray(0, 300)).includes(REPLY));
-  if (!carried.length && !regions.length) return;
+  if (!carried.length && !regions.length) return "";
   const { inspectCarried } = await import("../core/second-look.js");
-  const { found, missed } = await inspectCarried(carried.map(([name, data]) => ({ name, bytes: data })), regions);
+  const starts = pc.events.filter((e) => e.kind === "process").map((e) => e.detail.toLowerCase()).join("\n"), started = (name) => starts.includes(name.toLowerCase().split("\\").pop());
+  const { found, missed } = await inspectCarried(carried.map(([name, data]) => ({ name, bytes: data })), regions, started);
   for (const { title, detail, severity } of found) pc.log("hidden-program", title, detail, severity);
-  if (missed) pc.log("info", "Carries more programs than we could check", `${missed} of them ${missed === 1 ? "was" : "were"} not fully checked. Check them one by one if you don't trust this file.`);
+  const all = missed + (pc.uncarried ?? 0);
+  return all ? `It carries many programs, and we could not fully check ${all} of them. Check them one by one if you don't trust this file.` : "";
 }
 
 async function runPythonChild(pc, result, { path, python, code }, before, milliseconds) {

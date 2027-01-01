@@ -28,27 +28,25 @@ export function findPrograms(region) {
 
 const STARTS = /\.(?:exe|scr|com|pif)$/i;
 const MEMORY = "a program that it unpacked in memory";
-const isFirst = ({ name }) => name === MEMORY || STARTS.test(name);
+const isSame = (a, b) => a.length === b.length && a.every((byte, i) => byte === b[i]);
 
-export async function inspectCarried(programs, regions) {
+export async function inspectCarried(programs, regions, started = () => false) {
   const until = performance.now() + MAX_TIME, found = [...regions.flatMap(findPrograms).map((bytes) => ({ name: MEMORY, bytes })), ...programs];
-  const different = found.filter(({ bytes }, i) => !found.slice(0, i).some((other) => other.bytes.length === bytes.length && other.bytes.every((byte, n) => byte === bytes[n])));
-  const list = different.sort((a, b) => isFirst(b) - isFirst(a) || b.bytes.length - a.bytes.length), small = list.filter(({ bytes }) => bytes.length <= MAX_BYTES);
-  const out = [], unknown = [];
-  let compared = 0, asked = 0;
-  for (const { name, bytes } of small.slice(0, MAX_COMPARED)) {
-    if (performance.now() > until) break;
-    compared++;
+  const turn = ({ name }) => (started(name) ? 3 : name === MEMORY ? 2 : STARTS.test(name) ? 1 : 0);
+  const list = found.sort((a, b) => turn(b) - turn(a) || b.bytes.length - a.bytes.length), seen = [], out = [], unknown = [];
+  let missed = 0;
+  for (const { name, bytes } of list) {
+    if (seen.some((other) => isSame(other, bytes))) continue;
+    if (seen.length >= MAX_COMPARED || bytes.length > MAX_BYTES || performance.now() > until) { missed++; continue; }
+    seen.push(bytes);
     const { signs, trusted } = await scan({ name, bytes, type: "Windows program", isInner: true }), sign = signs.find((s) => s.weight >= 60);
     if (trusted) continue;
     if (sign) out.push({ title: "Unpacked a program that matches known malware", detail: `${name}. ${sign.title}. ${sign.detail}`, severity: signs.some((s) => s.weight >= 100) ? 4 : 3 });
     else unknown.push({ name, bytes });
   }
-  for (const { name, bytes } of unknown.slice(0, MAX_PROGRAMS)) {
-    if (performance.now() > until) break;
-    asked++;
+  for (const [i, { name, bytes }] of unknown.entries()) {
+    if (i >= MAX_PROGRAMS || performance.now() > until) { missed += unknown.length - i; break; }
     if ((await predict(bytes))?.label === "malicious") out.push({ title: "Unpacked a program that resembles malware", detail: `${name}. The AI model compares it with programs that it learned from, and it can be wrong.`, severity: 3 });
   }
-  const missed = list.length - compared + unknown.length - asked;
   return { found: out, missed };
 }
