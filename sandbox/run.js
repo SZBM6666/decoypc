@@ -157,11 +157,11 @@ export async function runInFakePc(name, bytes, { onEvent = () => {}, pause = asy
 
 const RANK = { nothing: 0, suspicious: 1, danger: 2 };
 
-async function lookInside(pc, bytes, regions) {
-  const own = [bytes, ...[...pc.neighbours].map((path) => pc.files.get(path)?.data)];
+export async function lookInside(pc, bytes, regions) {
+  const own = [bytes, ...[...(pc.neighbours ?? [])].map((path) => pc.files.get(path)?.data)];
   const isKnown = (data) => own.some((known) => known?.length === data.length && data.every((byte, i) => byte === known[i]));
   const carried = (pc.carried ?? []).filter(({ data }) => !isKnown(data));
-  if (!carried.length && !regions.length) return "";
+  if (!carried.length && !regions.length && !pc.uncarried) return "";
   const { inspectCarried } = await import("../core/second-look.js");
   const starts = pc.events.filter((e) => e.kind === "process").map((e) => e.detail.toLowerCase()).join("\n"), started = (name) => starts.includes(name.toLowerCase().split("\\").pop());
   const { found, missed } = await inspectCarried(carried.map(({ name, data }) => ({ name, bytes: data })), regions, started);

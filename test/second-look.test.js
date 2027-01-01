@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { findPrograms, inspectCarried } from "../core/second-look.js";
+import { lookInside } from "../sandbox/run.js";
 import { fileFrom } from "../sandbox/downloads.js";
 import { FakePc, judge } from "../sandbox/pc.js";
 import { buildProgram } from "./program-kit.js";
@@ -63,4 +64,12 @@ test("programs that are too large to check do not use up the room for the others
   for (let i = 0; i < 12; i++) pc.carry(`C:\\${i}.exe`, large);
   pc.carry("C:\\b.exe", plain);
   assert.deepEqual([pc.carried.length, pc.uncarried], [1, 12]);
+});
+
+test("a single program that is too large to check is still mentioned", async () => {
+  const pc = new FakePc("a.exe"), large = new Uint8Array(26000000);
+  large.set(plain);
+  assert.equal(await lookInside(pc, plain, []), "");
+  pc.carry("C:\\a.exe", large);
+  assert.match(await lookInside(pc, plain, []), /could not fully check 1 of them/);
 });

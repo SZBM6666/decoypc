@@ -82,3 +82,10 @@ test("a copied or renamed registry key goes through the same check", async () =>
   copyKey({ pc }, "HKCU\\Software\\plain", "HKCU\\Environment");
   assert.ok(pc.events.some((e) => e.title === "Changed where Windows looks for its own programs"));
 });
+
+test("a script gets back the system variable that it saved", async () => {
+  for (const scope of ["", '("System")']) {
+    const code = `Set e = CreateObject("WScript.Shell").Environment${scope}\r\ne("PART") = "calc.exe"\r\nCreateObject("WScript.Shell").Run CreateObject("WScript.Shell").Environment${scope}.Item("PART")`;
+    assert.ok((await run("a.vbs", code)).events.some((e) => e.kind === "process" && /calc\.exe/.test(e.detail)), code);
+  }
+});
