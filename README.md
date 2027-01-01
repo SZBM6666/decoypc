@@ -6,7 +6,9 @@ Someone sent you a file: a free cheat, a mod, a "game I made", a cracked program
 
 **[Open DecoyPC](https://szbm6666.github.io/decoypc/)**. No account, no upload, nothing to install.
 
-![A fake Discord Nitro script is caught while it steals the decoy passwords](docs/result.png)
+![A file called free_nitro.js is dropped on the page. DecoyPC runs it in the fake PC and answers: Yes. It steals your Discord login.](docs/demo.webp)
+
+The file in the recording is a harmless example. You can run it yourself with the "Fake free Nitro" button on the page.
 
 ## What it does
 
