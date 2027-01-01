@@ -52,18 +52,19 @@ A protected script is not called bad just because it is protected. What it does 
 
 ## How good is it?
 
-Measured on 28 December 2026 with files that were kept away from development:
+Measured on 1 January 2027 with files that were kept away from development:
 
 | Files | Flagged |
 | --- | --- |
-| 367 malicious files | 245 (67%) |
-| 458 clean files | 19 (4%) |
+| 367 malicious files | 259 (71%) |
+| 458 clean files | 20 (4%) |
 
-The first number leaves out the built-in lists of known bad packages, so it shows how well DecoyPC does on malware that nobody has listed yet. With the lists it flags 303 (83%).
+The first number leaves out the built-in lists of known bad packages, so it shows how well DecoyPC does on malware that nobody has listed yet. With the lists it flags 309 (84%).
 
-- **Weakest on Windows programs:** it flagged 30 of 55.
-- **Most false alarms come from PowerShell and batch scripts:** 12 of 45 clean ones.
+- **Weakest on Windows programs:** it flagged 32 of 55.
+- **Most false alarms come from PowerShell and batch scripts:** 13 of 45 clean ones.
 - **The clean result is a little too good:** 44 of the 63 clean Windows programs were also in the training data of the AI model.
+- **Earlier result:** on 28 December 2026 the same files gave 245 (67%) without the lists, 303 (83%) with them, and 19 false alarms (4%).
 
 ## Run it on your computer
 
