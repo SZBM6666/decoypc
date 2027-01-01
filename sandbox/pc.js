@@ -181,7 +181,12 @@ export class FakePc {
   }
 
   carry(name, data) {
-    if (data?.length >= 1024 && data[0] === 0x4d && data[1] === 0x5a) { this.carried ??= new Map(); if (this.carried.size < 400 || this.carried.has(name)) this.carried.set(name, data); else this.uncarried = (this.uncarried ?? 0) + 1; }
+    if (!(data?.length >= 1024) || data[0] !== 0x4d || data[1] !== 0x5a) return;
+    this.carried ??= [];
+    const at = this.carried.findLastIndex(({ name: known }) => known === name);
+    if (at >= 0 && goesOn(this.carried[at].data, data)) this.carried[at].data = data;
+    else if (this.carried.length < 400) this.carried.push({ name, data });
+    else this.uncarried = (this.uncarried ?? 0) + 1;
   }
 
   isItself(data) {
@@ -435,6 +440,13 @@ function opensFolders(key, name, value) {
   return place[1] ? /^(?:open\w*|explore|none)$/i.test(place[1]) && !WINDOWS_EXPLORER.test(given) : !/^none$/i.test(given);
 }
 const CATCHER = /(?:^|\.)(?:webhook\.site|oastify\.com|burpcollaborator\.net|interact\.sh|oast\.(?:fun|me|live|online|pro|site|us)|pipedream\.net|requestbin\.(?:com|net)|requestcatcher\.com|beeceptor\.com|canarytokens\.com|dnslog\.cn|ceye\.io|postb\.in|requestrepo\.com|hookbin\.com)$/i;
+function goesOn(before, after) {
+  if (before === after) return true;
+  const step = Math.max(1, Math.floor(before.length / 4096));
+  if (before.length > after.length || before.at(-1) !== after[before.length - 1]) return false;
+  for (let at = Math.floor(Math.random() * step); at < before.length; at += step) if (before[at] !== after[at]) return false;
+  return true;
+}
 export function publicNumber(host) {
   const m = /^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(host);
   if (!m || +m[1] > 223 || ["0", "10", "127"].includes(m[1])) return false;

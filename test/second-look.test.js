@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { findPrograms, inspectCarried } from "../core/second-look.js";
+import { fileFrom } from "../sandbox/downloads.js";
 import { FakePc, judge } from "../sandbox/pc.js";
 import { buildProgram } from "./program-kit.js";
 
@@ -27,7 +28,11 @@ test("a program remembers the programs that it wrote, also when it deletes them"
   pc.write("C:\\Users\\demo\\AppData\\Local\\Temp\\b.exe", plain);
   pc.write("C:\\Users\\demo\\AppData\\Local\\Temp\\c.txt", new Uint8Array(4000));
   pc.remove("C:\\Users\\demo\\AppData\\Local\\Temp\\b.exe");
-  assert.equal(pc.carried.size, 1);
+  assert.equal(pc.carried.length, 1);
+  const other = plain.slice(); other[other.length - 1] ^= 1;
+  const longer = new Uint8Array(plain.length + 100); longer.set(plain);
+  for (const data of [longer, other]) pc.write("C:\\Users\\demo\\AppData\\Local\\Temp\\b.exe", data);
+  assert.deepEqual(pc.carried.map(({ data }) => data), [longer, other]);
 });
 
 test("unpacked malware decides the verdict", () => {
@@ -39,4 +44,9 @@ test("unpacked malware decides the verdict", () => {
 test("many small programs do not hide the ones that were left out", async () => {
   const many = Array.from({ length: 70 }, (_, i) => { const bytes = new Uint8Array(plain.length + i); bytes.set(plain); return { name: `C:\\${i}.dll`, bytes }; });
   assert.ok((await inspectCarried(many, [])).missed >= 10);
+});
+
+test("a stand-in for a download is not taken for malware", async () => {
+  const bytes = fileFrom("https://tool.example/a.exe");
+  assert.deepEqual(await inspectCarried([{ name: "C:\\a.exe", bytes }], []), { found: [], missed: 0 });
 });

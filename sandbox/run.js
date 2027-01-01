@@ -160,11 +160,11 @@ const RANK = { nothing: 0, suspicious: 1, danger: 2 };
 async function lookInside(pc, bytes, regions) {
   const own = [bytes, ...[...pc.neighbours].map((path) => pc.files.get(path)?.data)];
   const isKnown = (data) => own.some((known) => known?.length === data.length && data.every((byte, i) => byte === known[i]));
-  const carried = [...(pc.carried ?? [])].filter(([, data]) => !isKnown(data) && !latin1(data.subarray(0, 300)).includes(REPLY));
+  const carried = (pc.carried ?? []).filter(({ data }) => !isKnown(data));
   if (!carried.length && !regions.length) return "";
   const { inspectCarried } = await import("../core/second-look.js");
   const starts = pc.events.filter((e) => e.kind === "process").map((e) => e.detail.toLowerCase()).join("\n"), started = (name) => starts.includes(name.toLowerCase().split("\\").pop());
-  const { found, missed } = await inspectCarried(carried.map(([name, data]) => ({ name, bytes: data })), regions, started);
+  const { found, missed } = await inspectCarried(carried.map(({ name, data }) => ({ name, bytes: data })), regions, started);
   for (const { title, detail, severity } of found) pc.log("hidden-program", title, detail, severity);
   const all = missed + (pc.uncarried ?? 0);
   return all ? `It carries many programs, and we could not fully check ${all} of them. Check them one by one if you don't trust this file.` : "";
