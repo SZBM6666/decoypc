@@ -1,5 +1,5 @@
 import { CLIPBOARD } from "./pc.js";
-import { baseName, base64, decodeText, folderName, fromLatin1, fromUtf16, latin1, quoteWord, sizeOf, unbase64, utf16, utf8 } from "./shells.js";
+import { ENVIRONMENTS, baseName, base64, decodeText, folderName, fromLatin1, fromUtf16, latin1, quoteWord, sizeOf, unbase64, utf16, utf8 } from "./shells.js";
 import { addTask, copyTree, isSecurity, looseBase64, makeKey, putRegistry, regKey, registryHas, registryKeys, registryValues, start, targets, unzipTo, waited, wmi, wmiQuery, zipFrom } from "./tools.js";
 import { Blank, Com, Trouble } from "./com-object.js";
 import { mailProgram } from "./vbscript-mail.js";
@@ -54,7 +54,7 @@ function shortcut(session, path) {
 function shell(session, proc) {
   const expand = (value) => text(value).replace(/%([^%]+)%/g, (whole, name) => proc.env.get(name) ?? whole);
   const split = (path) => { const plain = text(path), at = plain.lastIndexOf("\\"); return [plain.slice(0, at), plain.slice(at + 1)]; };
-  const environment = (scope) => scope && /^system$/i.test(text(scope)) ? new Com("WshEnvironment", { Item: (name) => SYSTEM_SETTINGS[text(name).toLowerCase()] ?? "", Remove() {}, Count: 13 }, { get: (name) => SYSTEM_SETTINGS[text(name).toLowerCase()] ?? "", set() {} }) : new Com("WshEnvironment", { Item: (name) => proc.env.get(text(name)) ?? "", Remove: (name) => proc.env.set(text(name), ""), Count: 30 }, { get: (name) => proc.env.get(text(name)) ?? "", set: (name, value) => proc.env.set(text(name), text(value)) });
+  const environment = (scope) => scope && /^system$/i.test(text(scope)) ? new Com("WshEnvironment", { Item: (name) => SYSTEM_SETTINGS[text(name).toLowerCase()] ?? "", Remove() {}, Count: 13 }, { get: (name) => SYSTEM_SETTINGS[text(name).toLowerCase()] ?? "", set: (name, value) => session.pc.setRegistry(ENVIRONMENTS.system, text(name), text(value)) }) : new Com("WshEnvironment", { Item: (name) => proc.env.get(text(name)) ?? "", Remove: (name) => proc.env.set(text(name), ""), Count: 30 }, { get: (name) => proc.env.get(text(name)) ?? "", set: (name, value) => { proc.env.set(text(name), text(value)); const key = ENVIRONMENTS[text(scope ?? "").toLowerCase()]; if (key) session.pc.setRegistry(key, text(name), text(value)); } });
   return new Com("WScript.Shell", {
     Run: (command) => start(session, expand(command), session.proc(proc)).code ?? 0,
     Exec: (command) => { const result = start(session, expand(command), session.proc(proc)); return new Com("WshScriptExec", { StdOut: textStream(session, { input: result.out }), StdErr: textStream(session, { input: result.err ?? "" }), StdIn: textStream(session, { input: "" }), Status: 1, ExitCode: result.code, ProcessID: 4711, Terminate: () => {} }); },

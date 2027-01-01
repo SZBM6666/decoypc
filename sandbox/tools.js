@@ -6,7 +6,7 @@ import { conditional, conditionalWords, putCalls, QUIT } from "./jscript.js";
 import { Pattern } from "./pattern.js";
 import { CLIPBOARD, REPLY } from "./pc.js";
 import { powershellText } from "./powershell.js";
-import { Halt, Session, baseName, base64, decodeEncoded, decodeText, folderName, fromUtf16, latin1, quoteWord, readArchive, splitWords, unbase64, utf8, wildcard } from "./shells.js";
+import { ENVIRONMENTS, Halt, Session, baseName, base64, decodeEncoded, decodeText, folderName, fromUtf16, latin1, quoteWord, readArchive, splitWords, unbase64, utf8, wildcard } from "./shells.js";
 import { visualBasicText } from "./vbscript.js";
 
 const NL = "\r\n";
@@ -618,7 +618,7 @@ export const TOOLS = {
   wevtutil: (t) => { if (/\s(?:cl|clear-log)\b/i.test(t.line)) t.session.pc.log("evasion", "Erased the Windows event log to hide its traces", t.line, 2); return good(); },
   auditpol: (t) => { if (/disable|clear/i.test(t.line)) t.session.pc.log("evasion", "Switched off the Windows log to hide its traces", t.line, 2); return good(); },
   clip: (t) => { t.session.clipboard = t.input; t.session.pc.copied(t.input); return good(); },
-  setx: (t) => { const [name, value] = t.args.slice(1).filter((a) => !/^[-/]\w$/.test(a)); if (name) t.session.pc.setRegistry(flag(t.args, "/m", "-m") ? "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment" : "HKCU\\Environment", name, value ?? ""); return good(`${NL}SUCCESS: Specified value was saved.${NL}`); },
+  setx: (t) => { const [name, value] = t.args.slice(1).filter((a, i, all) => !/^[-/](?:[supmfarxdk]|\?)$/i.test(a) && !/^[-/][supfard]$/i.test(all[i - 1] ?? "")); if (name) t.session.pc.setRegistry(flag(t.args, "/m", "-m") ? ENVIRONMENTS.machine : ENVIRONMENTS.user, name, value ?? ""); return good(`${NL}SUCCESS: Specified value was saved.${NL}`); },
   sort: (t) => { const all = lines(inputOf(t, /^\//)).sort((a, b) => (a.toLowerCase() < b.toLowerCase() ? -1 : 1)); if (flag(t.args, "/r")) all.reverse(); return good(all.map((l) => l + NL).join("")); },
   more: (t) => good(lines(inputOf(t, /^[/+]/)).slice(Number(t.args.find((a) => /^\+\d/.test(a)) ?? 0)).map((l) => l + NL).join("")),
   nslookup: (t) => { if (t.args[1]) t.session.pc.log("network", "Tried to connect", `nslookup ${t.args.slice(1).join(" ")}`, 1); return good(`Server:  router${NL}Address:  192.168.1.1${NL}${NL}Name:    ${t.args[1] ?? ""}${NL}Address:  203.0.113.10${NL}`); },

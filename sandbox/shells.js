@@ -148,6 +148,13 @@ class Hider {
   }
 }
 
+export const ENVIRONMENTS = { user: "HKCU\\Environment", machine: "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment", system: "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment", volatile: "HKCU\\Volatile Environment" };
+export function environmentKey(target) {
+  const wanted = String(target ?? "").trim().toLowerCase();
+  if (!wanted || wanted === "0" || "process".startsWith(wanted)) return null;
+  return wanted === "2" || "machine".startsWith(wanted) ? ENVIRONMENTS.machine : ENVIRONMENTS.user;
+}
+
 export class Env {
   constructor(from) { this.map = new Map(); this.onProxy = from?.onProxy; if (from instanceof Env) for (const [key, pair] of from.map) this.map.set(key, pair); else for (const [name, value] of Object.entries(from)) this.set(name, value); }
   get(name) { return this.map.get(name.toLowerCase())?.[1]; }

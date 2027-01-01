@@ -1,7 +1,7 @@
 import "./shell.js";
 import { APIS, NOT_FOUND, add, handleOf } from "./api.js";
 import { hiveOf, sameKey, spelledFor } from "./hive.js";
-import { LISTS, counted, keyExists, keyPath } from "./system.js";
+import { LISTS, counted, keyExists, keyPath, spelled } from "./system.js";
 
 const A = "advapi32.dll", N = "ntdll.dll", L = "shlwapi.dll";
 const NO_MORE = 259, MORE = 234, NATIVE_END = 0x8000001a, NATIVE_SMALL = 0xc0000023, NATIVE_MORE = 0x80000005, NATIVE_HANDLE = 0xc0000008, NATIVE_MISSING = 0xc0000034;
@@ -53,10 +53,10 @@ add(A, "RegQueryInfoKey*", 12, (c) => {
   if (c.n(11)) c.m.put64(c.n(11), WRITTEN);
   return 0;
 });
-const copyKey = (c, from, to) => {
+export const copyKey = (c, from, to) => {
   const hive = hiveOf(c.pc);
   hive.add(to);
-  for (const { name, ...value } of hive.valuesOf(from)) { hive.set(to, name, value); c.pc.registry.set(`${to}\\${name || "(default)"}`.toLowerCase(), ""); }
+  for (const { name, ...value } of hive.valuesOf(from)) { hive.set(to, name, value); c.pc.setRegistry(to, name || "(default)", value.raw ? spelled(value.raw, value.type, value.wide) : ""); }
   for (const name of hive.keysOf(from)) if (!sameKey(`${to}\\`).startsWith(sameKey(`${from}\\${name}`))) copyKey(c, `${from}\\${name}`, `${to}\\${name}`);
 };
 const copy = (from, sub, to) => (c) => {

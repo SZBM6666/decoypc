@@ -46,7 +46,7 @@ add(A, "RegCreateKeyEx*", 9, openKey(7, true, 8));
 add(A, "RegCreateKey*", 3, openKey(2, true));
 add(A, "RegOpenCurrentUser", 2, (c) => { c.m.putPtr(c.n(1), c.m.open({ kind: "key", path: "HKCU" })); return 0; });
 add(A, "RegOpenUserClassesRoot", 4, (c) => { c.m.putPtr(c.n(3), c.m.open({ kind: "key", path: "HKCU\\Software\\Classes" })); return 0; });
-const spelled = (raw, type, wide) => {
+export const spelled = (raw, type, wide) => {
   if ([1, 2, 7].includes(type)) return (wide ? wideOf(raw) : latin(raw)).replace(/\0+$/, "").replace(/\0/g, "; ");
   if (type === 4 && raw.length >= 4) return String(new DataView(raw.buffer, raw.byteOffset).getUint32(0, true));
   return [...raw.slice(0, 32)].map((b) => b.toString(16).padStart(2, "0")).join(" ");

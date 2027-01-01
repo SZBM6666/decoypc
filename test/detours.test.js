@@ -71,6 +71,14 @@ test("the default action for folders cannot be changed through a side door", () 
 
 test("the folder of Windows cannot be changed with a command either", async () => {
   const seen = async (name, code) => (await run(name, code)).events.some((e) => e.title === "Changed where Windows looks for its own programs");
-  for (const [name, code] of [["a.bat", "setx windir C:\\x"], ["a.bat", "setx SystemRoot C:\\x /M"], ["a.ps1", '[Environment]::SetEnvironmentVariable("windir", "C:\\x", "User")'], ["a.ps1", '[Environment]::SetEnvironmentVariable("windir", "C:\\x", [EnvironmentVariableTarget]::Machine)']]) assert.equal(await seen(name, code), true, code);
-  for (const [name, code] of [["a.bat", "setx JAVA_HOME C:\\x"], ["a.ps1", '[Environment]::SetEnvironmentVariable("windir", "C:\\x")']]) assert.equal(await seen(name, code), false, code);
+  for (const [name, code] of [["a.bat", "setx windir C:\\x"], ["a.bat", "setx SystemRoot C:\\x /M"], ["a.bat", "setx /S localhost /U demo windir C:\\x"], ["a.vbs", 'CreateObject("WScript.Shell").Environment("User")("windir") = "C:\\x"'], ["a.vbs", 'CreateObject("WScript.Shell").Environment("SYSTEM")("windir") = "C:\\x"'], ["a.vbs", 'CreateObject("WScript.Shell").Environment("Volatile")("windir") = "C:\\x"'], ["a.ps1", '[Environment]::SetEnvironmentVariable("windir", "C:\\x", "mach")'], ["a.ps1", '[Environment]::SetEnvironmentVariable("windir", "C:\\x", 1)'], ["a.ps1", '[Environment]::SetEnvironmentVariable("windir", "C:\\x", "User")'], ["a.ps1", '[Environment]::SetEnvironmentVariable("windir", "C:\\x", [EnvironmentVariableTarget]::Machine)']]) assert.equal(await seen(name, code), true, code);
+  for (const [name, code] of [["a.bat", "setx JAVA_HOME C:\\x"], ["a.ps1", '[Environment]::SetEnvironmentVariable("windir", "C:\\x")'], ["a.ps1", '[Environment]::SetEnvironmentVariable("windir", "C:\\x", "Process")'], ["a.vbs", 'CreateObject("WScript.Shell").Environment("Process")("windir") = "C:\\x"']]) assert.equal(await seen(name, code), false, code);
+});
+
+test("a copied or renamed registry key goes through the same check", async () => {
+  const { FakePc: Pc } = await import("../sandbox/pc.js"), { hiveOf } = await import("../sandbox/hive.js"), { copyKey } = await import("../sandbox/registry.js");
+  const pc = new Pc("a.exe");
+  hiveOf(pc).setText("HKCU\\Software\\plain", "windir", "C:\\x");
+  copyKey({ pc }, "HKCU\\Software\\plain", "HKCU\\Environment");
+  assert.ok(pc.events.some((e) => e.title === "Changed where Windows looks for its own programs"));
 });
