@@ -354,6 +354,7 @@ export class FakePc {
     if (STARTUP.test(/Winlogon$/i.test(key) ? full : key + "\\")) this.log("startup", "Set itself to start with Windows", `${full} = ${value}`, 2);
     else if (/Windows Defender|\\Services\\WinDefend/i.test(key) || /^(?:EnableLUA|DisableTaskMgr|DisableRegistryTools|ConsentPromptBehaviorAdmin)$/i.test(name)) this.log("tamper", /Defender|WinDefend/i.test(key) ? "Tried to weaken Windows Defender" : "Tried to weaken Windows security", `${full} = ${value}`, 3);
     else if (/\\(?:exefile|comfile|batfile|cmdfile|piffile)\\shell\\open\\command/i.test(key) || (/\\(?:txtfile|hlpfile|regfile|chm\.file|inifile|inffile|jpegfile|htmlfile|Folder|Directory)\\shell\\\w+\\command/i.test(key) && /\b(?:wscript|cscript|mshta|powershell|cmd)(?:\.exe)?\b/i.test(value))) this.log("tamper", "Made itself start each time you open an ordinary file", `${full} = ${value}`, 3);
+    else if (/\\Environment\\*$/i.test(key) && /^(?:windir|SystemRoot|ComSpec)$/i.test(name) && value) this.log("tamper", "Changed where Windows looks for its own programs", `${full} = ${value}`, 3);
     else if (opensFolders(key, name, value)) this.log("tamper", "Made itself start each time you open a folder", `${full} = ${value}`, 3);
     else if (/\\Explorer\\Advanced/i.test(key) && /^(?:ShowSuperHidden|CheckedValue)$/i.test(name) && /^(?:0|dword:0+)$/i.test(String(value))) this.log("tamper", "Stopped Windows from showing hidden files", full, 1);
     else this.log("registry", "Changed the registry", `${full} = ${value}`);
@@ -424,10 +425,13 @@ function aboutPc(text) {
   return facts;
 }
 
-const WINDOWS_EXPLORER = /^"?(?:%SystemRoot%|%windir%|C:\\Windows)\\explorer\.exe"?(?:\s[\w\/,%":{}\s-]*)?$/i;
+const WINDOWS_EXPLORER = /^"?(?:%SystemRoot%|%windir%|C:\\Windows)\\explorer\.exe"?(?:[\s,]+(?:\/(?:e|n|separate|idlist)|%[1ILVS]|"%[1LVS]"))*$/i;
+const EXPLORER_CLASS = /^\{11dbb47c-a525-400b-9e80-a54615a090c0\}$/i;
 function opensFolders(key, name, value) {
   const place = /\\(?:Folder|Directory|Drive)\\shell(?:\\([^\\]+)\\command)?\\*$/i.exec(key), given = String(value ?? "").trim();
-  if (!place || !/^(?:\(default\)|@)?$/i.test(name ?? "") || !given) return false;
+  if (!place || !given) return false;
+  if (/^DelegateExecute$/i.test(name ?? "")) return /^(?:open\w*|explore|none)$/i.test(place[1] ?? "") && !EXPLORER_CLASS.test(given);
+  if (!/^(?:\(default\)|@)?$/i.test(name ?? "")) return false;
   return place[1] ? /^(?:open\w*|explore|none)$/i.test(place[1]) && !WINDOWS_EXPLORER.test(given) : !/^none$/i.test(given);
 }
 const CATCHER = /(?:^|\.)(?:webhook\.site|oastify\.com|burpcollaborator\.net|interact\.sh|oast\.(?:fun|me|live|online|pro|site|us)|pipedream\.net|requestbin\.(?:com|net)|requestcatcher\.com|beeceptor\.com|canarytokens\.com|dnslog\.cn|ceye\.io|postb\.in|requestrepo\.com|hookbin\.com)$/i;

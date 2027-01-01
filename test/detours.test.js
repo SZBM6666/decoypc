@@ -60,3 +60,11 @@ test("a connection to another server cannot borrow a maker's name", () => {
   assert.doesNotMatch(ask("203.0.113.9:80"), /official file/);
   assert.doesNotMatch(ask("tool.example:80"), /official file/);
 });
+
+test("the default action for folders cannot be changed through a side door", () => {
+  const kinds = (key, name, value) => { const pc = new FakePc("a.exe"); pc.setRegistry(key, name, value); return pc.events.map((e) => e.kind); };
+  const OPEN = "HKCU\\Software\\Classes\\Folder\\shell\\open\\command", EXPLORER = "C:\\Windows\\explorer.exe";
+  for (const [key, name, value] of [[OPEN, "DelegateExecute", "{01234567-89ab-cdef-0123-456789abcdef}"], [OPEN, "", `${EXPLORER} C:/x/a.exe`], [OPEN, "", `${EXPLORER} %TEMP%/a`], ["HKCU\\Environment", "windir", "C:\\x"]]) assert.ok(kinds(key, name, value).includes("tamper"), `${name} ${value}`);
+  for (const [name, value] of [["DelegateExecute", "{11dbb47c-a525-400b-9e80-a54615a090c0}"], ["", "%SystemRoot%\\Explorer.exe"], ["", `${EXPLORER} /idlist,%I,%L`], ["", `${EXPLORER} "%1"`]]) assert.ok(!kinds(OPEN, name, value).includes("tamper"), `${name} ${value}`);
+  assert.ok(!kinds("HKCU\\Environment", "PATH", "C:\\x").includes("tamper"));
+});
