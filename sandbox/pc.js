@@ -184,9 +184,10 @@ export class FakePc {
     if (!(data?.length >= 1024) || data[0] !== 0x4d || data[1] !== 0x5a) return;
     this.carried ??= [];
     const at = this.carried.findLastIndex(({ name: known }) => known === name);
-    if (at >= 0 && goesOn(this.carried[at].data, data)) this.carried[at].data = data;
-    else if (this.carried.length < 400) this.carried.push({ name, data });
-    else this.uncarried = (this.uncarried ?? 0) + 1;
+    const old = at >= 0 && goesOn(this.carried[at].data, data) ? this.carried[at] : null, size = (this.carriedSize ?? 0) + data.length - (old?.data.length ?? 0);
+    if (size > MAX_CARRIED || (!old && this.carried.length >= 400)) { this.uncarried = (this.uncarried ?? 0) + 1; return; }
+    this.carriedSize = size;
+    if (old) old.data = data.slice(); else this.carried.push({ name, data: data.slice() });
   }
 
   isItself(data) {
@@ -431,6 +432,7 @@ function aboutPc(text) {
   return facts;
 }
 
+const MAX_CARRIED = 268435456;
 const WINDOWS_EXPLORER = /^"?(?:%SystemRoot%|%windir%|C:\\Windows)\\explorer\.exe"?(?:[\s,]+(?:\/(?:e|n|separate|idlist)|%[1ILVS]|"%[1LVS]"))*$/i;
 const EXPLORER_SERVER = /\\CLSID\\\{11dbb47c-a525-400b-9e80-a54615a090c0\}\\(?:InprocServer32|LocalServer32|InprocHandler32|TreatAs)(?:\\|$)/i;
 const EXPLORER_CLASS = /^\{11dbb47c-a525-400b-9e80-a54615a090c0\}$/i;
@@ -442,13 +444,7 @@ function opensFolders(key, name, value) {
   return place[1] ? /^(?:open\w*|explore|none)$/i.test(place[1]) && !WINDOWS_EXPLORER.test(given) : !/^none$/i.test(given);
 }
 const CATCHER = /(?:^|\.)(?:webhook\.site|oastify\.com|burpcollaborator\.net|interact\.sh|oast\.(?:fun|me|live|online|pro|site|us)|pipedream\.net|requestbin\.(?:com|net)|requestcatcher\.com|beeceptor\.com|canarytokens\.com|dnslog\.cn|ceye\.io|postb\.in|requestrepo\.com|hookbin\.com)$/i;
-function goesOn(before, after) {
-  if (before === after) return true;
-  const step = Math.max(1, Math.floor(before.length / 4096));
-  if (before.length > after.length || before.at(-1) !== after[before.length - 1]) return false;
-  for (let at = Math.floor(Math.random() * step); at < before.length; at += step) if (before[at] !== after[at]) return false;
-  return true;
-}
+const goesOn = (before, after) => before.length <= after.length && before.every((byte, i) => byte === after[i]);
 export function publicNumber(host) {
   const m = /^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(host);
   if (!m || +m[1] > 223 || ["0", "10", "127"].includes(m[1])) return false;

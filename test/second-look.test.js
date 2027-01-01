@@ -31,6 +31,12 @@ test("a program remembers the programs that it wrote, also when it deletes them"
   assert.equal(pc.carried.length, 1);
   const other = plain.slice(); other[other.length - 1] ^= 1;
   const longer = new Uint8Array(plain.length + 100); longer.set(plain);
+  const changing = plain.slice();
+  pc.write("C:\\Users\\demo\\AppData\\Local\\Temp\\d.exe", changing);
+  changing.fill(0, 2);
+  pc.write("C:\\Users\\demo\\AppData\\Local\\Temp\\d.exe", changing);
+  assert.deepEqual(pc.carried.slice(1).map(({ data }) => data), [plain, changing]);
+  pc.carried.length = 1;
   for (const data of [longer, other]) pc.write("C:\\Users\\demo\\AppData\\Local\\Temp\\b.exe", data);
   assert.deepEqual(pc.carried.map(({ data }) => data), [longer, other]);
 });
