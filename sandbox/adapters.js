@@ -1,6 +1,13 @@
 const PAIRS = /^(?:pow|fmod|atan2)$/;
 const word = (value) => [value & 255, (value >> 8) & 255, (value >> 16) & 255, value >>> 24];
 
+const TO_WHOLE = [0x83, 0xec, 12, 0xd9, 0x7c, 0x24, 8, 0x66, 0x8b, 0x44, 0x24, 8, 0x80, 0xcc, 12, 0x66, 0x89, 0x44, 0x24, 10, 0xd9, 0x6c, 0x24, 10, 0xdf, 0x3c, 0x24, 0xd9, 0x6c, 0x24, 8, 0x58, 0x5a, 0x83, 0xc4, 4, 0xc3];
+const PROLOG = [0x6a, 0xff, 0x50, 0x64, 0xa1, 0, 0, 0, 0, 0x50, 0x8b, 0x44, 0x24, 12, 0x64, 0x89, 0x25, 0, 0, 0, 0, 0x89, 0x6c, 0x24, 12, 0x8d, 0x6c, 0x24, 12, 0x50, 0xc3];
+export const READY = new Map([..."_ftol _ftol2 _ftol2_sse _ftol2_sse_excpt".split(" ").map((name) => [name, TO_WHOLE]), ["_EH_prolog", PROLOG], ["_chkesp", [0xc3]]]);
+const LETTERS = { isalpha: 0x103, isdigit: 4, isupper: 1, islower: 2, isspace: 8, isalnum: 0x107, isxdigit: 0x80, ispunct: 0x10 };
+export const asksLetter = (name) => Object.hasOwn(LETTERS, name);
+export const letterCode = (name, table) => Uint8Array.of(0x8b, 0x44, 0x24, 4, 0x83, 0xf8, 0x7f, 0x77, 14, 0x0f, 0xb7, 0x04, 0x45, ...word(table), 0x25, ...word(LETTERS[name]), 0xc3, 0x31, 0xc0, 0xc3);
+
 export const adapted = (name) => /^_CI([a-z]+\d*)$/.exec(name)?.[1] ?? /^_{1,2}libm_sse2_(acos|asin|atan2?|cos|exp|fmod|log10|log|pow|sin|sqrt|tan)f?(?:_precise)?$/.exec(name)?.[1] ?? null;
 export function adapterCode(name, at, target) {
   const two = PAIRS.test(adapted(name)), room = two ? 16 : 8;

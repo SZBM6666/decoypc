@@ -1,3 +1,5 @@
+import { weigh } from "../core/evidence.js";
+
 const RANK = { nothing: 0, unreadable: 1, suspicious: 2, danger: 3 };
 const worst = (...verdicts) => verdicts.filter(Boolean).reduce((a, b) => (RANK[b] > RANK[a] ? b : a), "nothing");
 
@@ -72,7 +74,8 @@ export function combine(report, runs, opinion, trail = []) {
   if (verdict === "unreadable" && locked && finished && running.runner !== "program") verdict = "nothing";
   if (verdict === "nothing" && running && barelyRan(running) && (locked || ["program", "python", "powershell", "batch", "vbscript", "dotnet", "java"].includes(running.runner) || running.partial || running.unseen)) verdict = "unreadable";
   if (verdict === "nothing" && !running && run?.reason && /Windows (?:program|library)/i.test(report.type ?? "")) verdict = "unreadable";
-  const raised = RANK[verdict] < 2 && opinion?.label === "malicious";
+  const together = RANK[verdict] < 2 && opinion?.label !== "malicious" ? weigh(opinion, running) : null;
+  const raised = RANK[verdict] < 2 && (opinion?.label === "malicious" || Boolean(together));
   if (raised) verdict = "suspicious";
 
   const seen = trail.filter((step) => step.report);
@@ -91,12 +94,12 @@ export function combine(report, runs, opinion, trail = []) {
   const open = unique(runs.flatMap((r) => r.loads ?? [])).filter((url) => !seen.some((step) => step.url === url));
   if (open.length || (!running?.loads && running?.events.some((e) => e.kind === "remote-code"))) limits.push("It downloads its real code from the internet. We can't see that code, and it can change at any time.");
 
-  const outcome = { report, runs, run: running, opinion, verdict, raised, locked, stolen, opened, wants, sends, signs, limits, trail };
+  const outcome = { report, runs, run: running, opinion, verdict, raised, together, locked, stolen, opened, wants, sends, signs, limits, trail };
   const toneOfModel = { malicious: "suspicious", unsure: "none", "clean-looking": "nothing" };
   outcome.checks = [
     { ...readCheck(outcome), tone: report.verdict },
     { ...phrased(runCheck(outcome, run), outcome), tone: running ? (running.verdict === "nothing" && !finished ? "none" : running.verdict) : "none" },
-    { ...modelCheck(opinion), tone: toneOfModel[opinion?.label] ?? "none" },
+    { ...modelCheck(opinion, together), tone: together ? "suspicious" : toneOfModel[opinion?.label] ?? "none" },
   ];
   return outcome;
 }
@@ -155,8 +158,9 @@ function runCheck({ run, stolen, opened }, attempt) {
   return { title, answer: "No bad steps seen", detail: run.ended === "time" ? "It was still running when we stopped it." : "It stopped early, so this says little." };
 }
 
-function modelCheck(opinion) {
+function modelCheck(opinion, together) {
   const title = "AI model";
+  if (together) return { title, answer: "Probably malware", detail: `It has much in common with malware. ${together.join(". ")}.` };
   if (!opinion) return { title, answer: "No opinion", detail: "The model only knows programs, not this file type." };
   if (opinion.label === "malicious") return { title, answer: "Looks like malware", detail: "It resembles malware that the model learned from." };
   if (opinion.label === "unsure") return { title, answer: "Not sure", detail: "It has something in common with both good and bad programs." };
@@ -178,7 +182,7 @@ export function headline({ verdict, stolen, opened, report, run }) {
 
 const gravest = (run) => run.events.filter((e) => e.severity > 1 && /^(?:[A-Z][a-z]+(?:ed|nt|ot|id|ade|an|ook|ote|et|pt|ut)|Hid|Ran|Set|Put|Let|Made)\b/.test(e.title)).sort((a, b) => b.severity - a.severity)[0];
 
-function leadText({ verdict, stolen, opened, sends, signs, raised, run, runs = [], locked, report, trail = [] }) {
+function leadText({ verdict, stolen, opened, sends, signs, raised, together, run, runs = [], locked, report, trail = [] }) {
   const followed = trail.filter((step) => step.report);
   if (verdict === "danger") {
     if (stolen.length) return `In the fake PC it took the decoy ${join(stolen.map(lower))} and tried to send ${stolen.length > 1 || /s$/.test(stolen[0]) ? "them" : "it"} to ${sends[0]}. Don't run it on your computer.`;
@@ -191,6 +195,7 @@ function leadText({ verdict, stolen, opened, sends, signs, raised, run, runs = [
     if (run?.verdict === "danger" && gravest(run)) return `In the fake PC it ${lower(gravest(run).title)}. Don't run it on your computer.`;
     return `${signs[0]?.title ?? "It acts like malware"}. Don't run it on your computer.`;
   }
+  if (together) return "The AI model finds it close to malware, and other signs point the same way. That is no proof, so get a second opinion before you run it.";
   if (raised) return "We saw no bad steps, but the AI model thinks it resembles malware. Models can be wrong, so get a second opinion before you run it.";
   if (verdict === "suspicious") {
     if (followed.length && run?.events.some((e) => e.kind === "remote-code")) return `It loads its code from ${hostOf(followed[0].url)}. We downloaded that code, ran it too, and saw nothing worse. The owner can still change it at any time.`;

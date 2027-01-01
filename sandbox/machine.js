@@ -1,7 +1,8 @@
 import { parsePe } from "../core/pe.js";
 import { toLatin1 } from "../core/bytes.js";
 import { APIS, dllOf, fillData, argumentsOf, fillStreamData, isStreamData, learnMember } from "./winapi.js";
-import { adapted, adapterCode } from "./adapters.js";
+import { READY, adapted, adapterCode, asksLetter, letterCode } from "./adapters.js";
+import { RUNTIME_NAMES } from "./runtime-names.js";
 import { SIGNATURES } from "./signatures.js";
 import { CORRECTED, COUNTS, FAILS } from "./tables.js";
 import { REPLY, isDecoyText } from "./pc.js";
@@ -297,6 +298,7 @@ export class Machine {
     this.pageAreas = new Map();
     this.stubs = new Map();
     this.oldRuntime = new Set();
+    this.ownTexts = new Set();
     this.names = new Map();
     this.syscalls = [];
     this.handles = new Map();
@@ -941,7 +943,7 @@ export class Machine {
   }
 
   address(name, dll = "") {
-    if (!this.is64 && !this.adapters?.has(name) && APIS[adapted(name)]) this.adapt(name);
+    if (!this.is64 && !this.adapters?.has(name) && (READY.has(name) || asksLetter(name) || APIS[adapted(name)])) this.adapt(name);
     if (this.adapters?.has(name)) return this.adapters.get(name);
     if (!this.names.has(name)) {
       if (this.extraNext >= this.at.extra + 0xff000) return this.at.extra + 0x40;
@@ -957,7 +959,7 @@ export class Machine {
   adapt(name) {
     if (!this.adapters) { this.adapters = new Map(); this.adapterNext = this.map(this.heapNext, PAGE, "process"); this.heapNext += 0x10000; }
     const at = this.adapterNext;
-    this.write(at, adapterCode(name, at, this.address(adapted(name))));
+    this.write(at, READY.has(name) ? Uint8Array.from(READY.get(name)) : asksLetter(name) ? letterCode(name, this.ptr(this.dataExport("_pctype"))) : adapterCode(name, at, this.address(adapted(name))));
     this.adapterNext += 64;
     this.adapters.set(name, at);
   }
@@ -996,6 +998,11 @@ export class Machine {
       const found = library && exportOf(this, library, ordinal ? number : name);
       this.putPtr(slot, found || (DATA_EXPORTS[name] || (STREAM_LIBRARY.test(dll) && isStreamData(name)) ? this.dataExport(name) : this.address(name, dll)));
     }
+  }
+  isRuntimeName(name, module) { return RUNTIME_NAMES.has(name) && CRT.test([...this.modules].find(([, base]) => base === module)?.[0] ?? ""); }
+  dataOf(name, module) {
+    const dll = [...this.modules].find(([, base]) => base === module)?.[0] ?? "";
+    return (DATA_EXPORTS[name] && CRT.test(dll)) || (STREAM_LIBRARY.test(dll) && isStreamData(name)) ? this.dataExport(name) : 0;
   }
   dataExport(name) {
     const key = "data:" + name;
@@ -1532,7 +1539,9 @@ export class Machine {
     if (value.length < 6 || this.textSize > 4000000 || this.texts.has(value)) return;
     this.keepText(value);
   }
+  isOnlyTold(value) { const told = this.pc.toldNames; return Boolean(told) && !this.ownTexts.has(value) && value.toLowerCase().split(/[\\/]/).some((part) => told.has(part)); }
   keepText(value) {
+    if (this.readsItself && this.ownTexts.size < 200000) this.ownTexts.add(value);
     if (this.texts.has(value) || this.textSize > 4000000 || isDecoyText(value)) return;
     this.texts.add(value);
     this.textSize += value.length;
@@ -1566,13 +1575,17 @@ export class Machine {
   }
   memoryText({ limit = 2000000 } = {}) {
     this.textBudget = Math.max(this.textBudget, 48 * 1024 * 1024);
+    this.readsItself = true;
     for (const { bytes } of this.unpackedRegions) this.collectBytes(bytes);
-    for (const region of [...this.regions].sort((a, b) => TEXT_ORDER.indexOf(b.kind) - TEXT_ORDER.indexOf(a.kind))) this.collectRegion(region);
+    for (const region of this.regions) if (region.kind === "image") this.collectRegion(region);
+    this.readsItself = false;
+    for (const region of this.regions.filter(({ kind }) => kind !== "image").sort((a, b) => TEXT_ORDER.indexOf(b.kind) - TEXT_ORDER.indexOf(a.kind))) this.collectRegion(region);
     const out = [];
     let size = 0;
     const all = new Set(this.texts);
     for (const child of this.family?.root === this ? this.family.machines.slice(1) : []) for (const value of (child.finalText ?? "").split("\n")) all.add(value);
     for (const value of all) {
+      if (this.isOnlyTold(value)) continue;
       if (size + value.length > limit) break;
       out.push(value);
       size += value.length + 1;
@@ -1614,7 +1627,7 @@ export function findText(bytes, give, least = 6) {
 
 const LISTING = /^(?:Reg|Power|SH|Msi|WNet|Evt|Clus|Res|Mprs?)\w*Enum(?!erator)/;
 const UNSUPPORTED = /^(?:Ro[A-Z]|Windows[A-Z]|Dwm|SHCreate|SHGet(?!File)|CoGet|CoCreate|CoMarshal|CoRegister|CLSIDFrom|OleCreate|OleLoad|D3D|DXGI|Direct|Create(?:DXGI|UxTheme|Uri)|Taskbar|Dll(?:Get|Reg)|PS|Prop|Variant(?!Clear|Init)|AddDependencyToProcessPackageGraph|Mddboot|SetThreadDescription|GetThreadDescription)/;
-const DATA_EXPORTS = { _acmdln: 1, _wcmdln: 1, _fmode: 1, _commode: 1, __initenv: 1, __winitenv: 1, _environ: 1, _wenviron: 1, __argc: 1, __argv: 1, __wargv: 1, _iob: 1, _adjust_fdiv: 1, _daylight: 1, _timezone: 1, _HUGE: 1, __mb_cur_max: 1, _pctype: 1, _osver: 1, _winver: 1, _winmajor: 1, _winminor: 1, _pgmptr: 1, _wpgmptr: 1, __badioinfo: 1, _sys_nerr: 1, _tzname: 1 };
+const DATA_EXPORTS = { _acmdln: 1, _wcmdln: 1, _fmode: 1, _commode: 1, __initenv: 1, __winitenv: 1, _environ: 1, _wenviron: 1, __argc: 1, __argv: 1, __wargv: 1, _iob: 1, _adjust_fdiv: 1, _daylight: 1, _timezone: 1, _HUGE: 1, __mb_cur_max: 1, _pctype: 1, _pwctype: 1, _mbctype: 1, __pioinfo: 1, _osver: 1, _winver: 1, _winmajor: 1, _winminor: 1, _pgmptr: 1, _wpgmptr: 1, __badioinfo: 1, _sys_nerr: 1, _tzname: 1 };
 
 export function canRun(bytes) {
   const pe = parsePe(bytes);

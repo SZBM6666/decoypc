@@ -51,6 +51,22 @@ On 446 programs from apps that were not in training, the first model alone gives
 false alarms, and both together give 2. On 77 small programs from GitHub, most of them
 unsigned, both together give 2. So expect a few false alarms on small unsigned tools.
 
+## Doubtful scores together with other signs
+
+A score below those limits never decides anything alone. `core/evidence.js` adds both
+scores, as log-odds, to points for other signs, and from 7 on the page says "suspicious":
+
+| Sign | Points |
+| --- | --- |
+| A windowed program, not .NET, without signature, description, maker or path of its source | +3 |
+| It copied itself to another folder in the fake PC | +2 |
+| It set itself to start with Windows | +2 |
+| It is packed with UPX, which many honest small tools use | -3 |
+
+At least one of the first three signs is needed. "It unpacked hidden code in memory" was
+tried as a sign and left out: it gave 4 false alarms on 274 apps. The points were set by
+hand on a few dozen malicious files, so they are an estimate and not a trained model.
+
 ## How it was converted
 
 `node ai/convert.mjs EMBER2024_PE.model ai/models/pe.js` packs the LightGBM text

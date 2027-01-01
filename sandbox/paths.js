@@ -280,9 +280,10 @@ const plainCompare = (c, i, j, size) => { const [a, b] = [i, j].map((at) => plai
 crt("_stricmp _wcsicmp _strcmpi stricmp strcasecmp _mbsicmp", (c) => plainCompare(c, 0, 1, 1 << 24));
 crt("_strnicmp _wcsnicmp strnicmp _mbsnicmp", (c) => (c.n(2) ? plainCompare(c, 0, 1, c.n(2)) : 0));
 crt("_memicmp", (c) => compare(plainLower(latin(c.data(c.n(0), c.n(2)))), plainLower(latin(c.data(c.n(1), c.n(2))))));
+crt("_mbsnbicmp", (c) => (c.n(2) ? plainCompare(c, 0, 1, c.n(2)) : 0));
 crt("_strset _wcsset _mbsset", (c) => { place(c, c.n(0), letter(c, 1).repeat(get(c, 0).length)); return c.n(0); });
 crt("_strnset _wcsnset _mbsnset", (c) => { place(c, c.n(0), letter(c, 1).repeat(Math.min(c.n(2), get(c, 0).length))); return c.n(0); });
-for (const [name, from] of [["_mbschr", "strchr"], ["_mbsrchr", "strrchr"], ["_mbscmp", "strcmp"], ["_mbscat", "strcat"], ["_mbsncpy", "strncpy"], ["_mbspbrk", "strpbrk"], ["_mbstok", "strtok"], ["_mbsrev", "_strrev"], ["_mbsdup", "_strdup"], ["_mbsncmp", "strncmp"]]) if (APIS[from]) crt(name, (c) => APIS[from][1](c));
+for (const [name, from] of [["_mbschr", "strchr"], ["_mbsnbcat", "strncat"], ["_mbsncat", "strncat"], ["_mbsnbcmp", "strncmp"], ["_mbscspn", "strcspn"], ["_mbsspn", "strspn"], ["_mbsrchr", "strrchr"], ["_mbscmp", "strcmp"], ["_mbscat", "strcat"], ["_mbsncpy", "strncpy"], ["_mbspbrk", "strpbrk"], ["_mbstok", "strtok"], ["_mbsrev", "_strrev"], ["_mbsdup", "_strdup"], ["_mbsncmp", "strncmp"]]) if (APIS[from]) crt(name, (c) => APIS[from][1](c));
 const safely = (c, text, at, room, start = 0) => {
   if (!at || !room) return 22;
   if (start + text.length < room) { put(c, spot(c, at, start), text); return 0; }

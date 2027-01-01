@@ -160,6 +160,7 @@ export function loadBytes(vm, bytes, how) {
   if (bytes[0] !== 0x4d || bytes[1] !== 0x5a) throw vm.fault("System.BadImageFormatException", "Could not load file or assembly or one of its dependencies. An attempt was made to load a program with an incorrect format.");
   const pe = parsePe(bytes), url = unpacked(vm, bytes), cut = pe?.sections.some((x) => x.raw + x.rawSize > bytes.length);
   let mod;
+  vm.pc.carry(how, bytes);
   try { if (cut) throw new Error("cut"); mod = vm.load(bytes.slice(), how); } catch (error) { if (error instanceof NetError || error.reason === "time" || error.reason === "memory") throw error; if (pe?.isDotNet && !cut) vm.session.cannot("It starts a hidden .NET program, and the fake PC can't read that part."); vm.pc.log("remote-code", "Unpacked a hidden program and started it in memory", how, 3); throw vm.fault("System.BadImageFormatException", "Could not load file or assembly or one of its dependencies. An attempt was made to load a program with an incorrect format."); }
   mod.loaded = true;
   if (url) vm.pc.log("remote-code", "Ran code that it received from the internet", `It comes from ${url}. We downloaded that code and ran it here too.`, 3); else if (vm.resolving || !mod.md.entry && mod.md.pe?.isDll !== false && (resolverRuns(vm) || inTheOpen(vm, bytes))) vm.session.info("Loaded a part of itself from memory", mod.name); else vm.pc.log("remote-code", "Unpacked a hidden program and started it in memory", mod.name, 3);

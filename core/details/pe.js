@@ -31,7 +31,7 @@ function richHeader(pe, bytes) {
   return { hash: md5(plain), entries };
 }
 
-function debugFacts(pe, bytes) {
+export function debugFacts(pe, bytes) {
   const directory = pe.directories[6];
   const facts = { pdb: null, pdbId: null, repeatable: false };
   if (!directory?.virtualAddress) return facts;

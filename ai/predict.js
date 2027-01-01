@@ -1,6 +1,7 @@
 import { extractFeatures } from "./features.js";
 import { loadModel, probability, rawScore } from "./model.js";
 import { explain } from "./reasons.js";
+import { looksOf } from "./looks.js";
 
 const BOTH = 0.975;
 export const THRESHOLDS = {
@@ -37,5 +38,5 @@ export async function predict(input, { onProgress = () => {} } = {}) {
   const reasons = explain(both && score < malicious ? older : model, features, { document: kind === "pdf", towardsMalicious: label !== "clean-looking" });
   if (damaged) reasons.unshift("It is damaged, so only part of it could be read");
   onProgress(1);
-  return { score, second, label, reasons: reasons.slice(0, 5), model: MODEL_NAMES[kind] };
+  return { score, second, label, reasons: reasons.slice(0, 5), model: MODEL_NAMES[kind], looks: older ? looksOf(pe, bytes) : null };
 }

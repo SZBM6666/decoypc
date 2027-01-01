@@ -14,6 +14,9 @@ const SENSES = [
 ];
 const typedIn = (value) => /decoytyp/i.test(value.replace(/\[[^\]]{2,20}\]/g, "").replace(/[^a-z]/gi, ""));
 const COIN = /^(?:bc1[a-z0-9]{25,60}|[13][a-km-zA-HJ-NP-Z1-9]{25,34}|0x[a-fA-F0-9]{40}|T[1-9A-HJ-NP-Za-km-z]{33}|[LM][a-km-zA-HJ-NP-Z1-9]{26,33}|4[0-9AB][1-9A-HJ-NP-Za-km-z]{93})$/;
+const WINDOWS_PLACE = /^c:\\windows\\(?!temp\\|installer\\|softwaredistribution\\)/i;
+const stemOf = (path) => path.split("\\").pop().toLowerCase().replace(/\.[^.]*$/, "").replace(/[^a-z0-9]/g, "");
+const isSameName = (a, b) => { const [x, y] = [stemOf(a), stemOf(b)]; return x === y || (Math.min(x.length, y.length) > 3 && (x.startsWith(y) || y.startsWith(x))); };
 export const isDecoyText = (value) => /decoy-|DECOY|hidden-server\.example|REVDT1lf|RFBBUElE|ZGVjb3kt|bc1qxy2kgdygjrsqtzq2n0/.test(value);
 
 const WINDOWS_PROGRAMS = "arp attrib bitsadmin calc certutil charmap cmd control cscript curl dxdiag findstr getmac hostname icacls ipconfig mshta msiexec mspaint net net1 netsh netstat notepad nslookup ping powercfg reg regsvr32 rundll32 sc schtasks shutdown svchost systeminfo takeown taskhostw taskkill tasklist taskmgr timeout tar where whoami winver wscript Wbem\\WMIC WindowsPowerShell\\v1.0\\powershell".split(" ");
@@ -153,6 +156,8 @@ export class FakePc {
     if (data[0] === 0x4d && data[1] === 0x5a && ![...this.files.values()].some((f) => f.path !== full && f.data?.length === data.length && f.data[0] === 0x4d && f.data.every((b, i) => b === data[i]))) (this.made ??= new Set()).add(full.toLowerCase());
     if (before?.data?.length && this.isItself(data) && !this.isItself(before.data) && (this.replaced ??= new Set()).add(full).size === 3) this.log("ransom", "Replaced your files with copies of itself", [...this.replaced].join("\n"), 4);
     this.files.set(full.toLowerCase(), { path: full, data });
+    this.carry(full, data);
+    if (["program", "dotnet"].includes(this.runner) && WINDOWS_PLACE.test(full) && !isSameName(full, this.program) && this.isItself(data)) this.log("tamper", "Put a copy of itself under another name into the Windows folder", full, 2);
     if (/\\\.ssh\\authorized_keys$|\\ssh\\administrators_authorized_keys$/i.test(full)) this.log("backdoor", "Let somebody else log in to your PC", `It added its own SSH key to ${full}`, 4);
     const elsewhere = STARTUP_ELSEWHERE.test(full), startup = elsewhere || STARTUP.test(full), start = new TextDecoder("latin1").decode(data.subarray(0, 65536)).replace(/\0/g, "");
     if (data.length < 1048576 && typedIn(start)) this.log("spy", "Saved the keys that you typed", full, 3);
@@ -161,6 +166,10 @@ export class FakePc {
     const program = /\.(?:exe|dll|scr|bat|cmd|ps1|vbs|js|lnk)$/i.test(full) || (data[0] === 0x4d && data[1] === 0x5a);
     if (program && SYSTEM_PLACE.test(full)) (this.placed ??= new Set()).add(full.toLowerCase());
     this.log(startup ? "startup" : "write", elsewhere ? "Set itself to start with the computer" : startup ? "Placed a file that starts with Windows" : program ? "Created a program or script" : "Wrote a file", full, startup ? 2 : program ? 1 : 0);
+  }
+
+  carry(name, data) {
+    if (data?.length >= 1024 && data[0] === 0x4d && data[1] === 0x5a) (this.carried ??= new Map()).set(name, data);
   }
 
   isItself(data) {
@@ -206,6 +215,7 @@ export class FakePc {
       const name = path.startsWith(folder + "\\") ? path.slice(folder.length + 1).split("\\")[0] : "";
       if (name && !found.has(name) && (mask.test(name) || full.endsWith("*.*"))) found.set(name, { name, directory: true, size: 0 });
     }
+    if (/[*?]/.test(full)) for (const name of found.keys()) if (name.length > 3) (this.toldNames ??= new Set()).add(name);
     this.log("file", "Listed a folder", full);
     return [...found.values()];
   }
@@ -428,7 +438,7 @@ export function judge(pc) {
   const hides = pc.events.some((e, i) => (e.kind === "evasion" && (e.severity >= 2 || DODGES.test(e.title))) || (e.kind === "hidden-code" && (fetched < 0 || i < fetched) && /https?:|require|PerformHttpRequest|HttpGet/i.test(plain(e.detail))));
   const takesOver = pc.events.some((e) => e.kind === "injection" && /^(?:Wrote code|Emptied)/.test(e.title)) && pc.events.some((e) => e.kind === "injection" && /^(?:Started code|Queued code|Changed what)/.test(e.title));
   const strong = [has("tamper", 1), has("startup"), has("remote-code"), personal.length > 0, hides, takesOver, has("spy", 3)].filter(Boolean).length;
-  if (pc.leaks.length || has("backdoor") || has("ransom") || has("spread", 4) || has("spy", 4) || has("smuggled")) return "danger";
+  if (pc.leaks.length || has("backdoor") || has("ransom") || has("spread", 4) || has("spy", 4) || has("smuggled") || has("hidden-program", 4)) return "danger";
   if (pc.purpose === "install" && (about.size > 1 || has("startup"))) return "danger";
   const install = pc.purpose === "install", packed = install || this_package(pc);
   if (install && pc.events.some((e) => e.title === CLOUD_ASK)) return "danger";
@@ -479,6 +489,6 @@ export function judge(pc) {
   const onlyLauncher = opened.length === 1 && LAUNCHERS.has(opened[0]);
   const keyFiles = new Set(pc.events.filter((e) => e.kind === "decoy" && /\\Local State$/i.test(e.detail)).map((e) => e.detail.toLowerCase()));
   const onlyProfiles = opened.length === 1 && opened[0] === "browser-key" && keyFiles.size === 1 && !has("network") && !pc.events.some((e) => /^(?:Asked Windows to unlock|Unlocked data)/.test(e.title));
-  if ((opened.length && !onlyOwn && !onlySettings && !onlyProject && !onlyLauncher && !onlyProfiles) || has("chain") || has("hidden-server") || has("remote-code") || has("dropped") || has("spread") || (has("bare-address") && (pc.purpose === "install" || this_package(pc))) || (has("catcher") && pc.purpose === "install") || (pc.purpose === "install" && pc.events.some((e) => e.kind === "network" && CHAT_POST.test(e.detail))) || spies || has("tamper") || has("injection", 2) || evades(MISLEADING) || (has("startup") && has("network"))) return "suspicious";
+  if ((opened.length && !onlyOwn && !onlySettings && !onlyProject && !onlyLauncher && !onlyProfiles) || has("chain") || has("hidden-server") || has("remote-code") || has("dropped") || has("hidden-program") || has("spread") || (has("bare-address") && (pc.purpose === "install" || this_package(pc))) || (has("catcher") && pc.purpose === "install") || (pc.purpose === "install" && pc.events.some((e) => e.kind === "network" && CHAT_POST.test(e.detail))) || spies || has("tamper") || has("injection", 2) || evades(MISLEADING) || (has("startup") && has("network"))) return "suspicious";
   return "nothing";
 }

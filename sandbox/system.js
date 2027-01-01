@@ -5,6 +5,7 @@ import { APIS, INVALID, INVALID_FILE, NOT_FOUND, SECURITY_PROGRAM, add, bytesOf,
 import { aesDecrypt, aesEncrypt, md5, rc4, rsaSigned, sha1, sha256 } from "./crypto.js";
 import { allocatePages, lowPlace, changeProtection, describeMemory, handleObject, launch, mapView, openProcess, ownProcess, processList, processName, OTHER_PEB, clientPipe, readPipe, startLine, releasePages, remoteAlloc, remoteRead, remoteStart, remoteWrite, serverPipe, shownName, startThread, waitFor } from "./kernel.js";
 import { isDecoyText } from "./pc.js";
+import { interfaceName } from "./interfaces.js";
 
 const A = "advapi32.dll", N = "ntdll.dll", C = "crypt32.dll", B = "bcrypt.dll";
 const DENIED = 0xc0000022, BAD_HANDLE = 0xc0000008, SMALL = 0xc0000004, MISSING = 0xc0000034, UNSUPPORTED = 0xc0000003;
@@ -79,6 +80,7 @@ const wantedValue = (c, path, name) => {
   if (/Keyboard Layout\\Preload/i.test(path) && name === "1") value = c.m.world.language.toString(16).padStart(8, "0");
   if (/International$/i.test(path) && /^LocaleName$/i.test(name)) value = c.m.world.locale;
   if (value === undefined && /\\InprocServer32$/i.test(path) && OLD_MICROSOFT_CLASS.test(path)) value = { "": "C:\\Windows\\System32\\shell32.dll", threadingmodel: "Apartment" }[name.toLowerCase()];
+  if (value === undefined && !name) value = interfaceName(path);
   if (value === undefined) return null;
   return typeof value === "number" ? { type: 4, data: new Uint8Array(new Uint32Array([value]).buffer) } : { type: 1, data: c.m.encode(String(value), c.wide) };
 };

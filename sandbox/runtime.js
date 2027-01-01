@@ -87,7 +87,7 @@ crt("memchr", (c) => { const i = c.n(2) ? c.m.tryRead(c.n(0), c.n(2)).indexOf(c.
 
 const raw = (c, i, limit = 1 << 24) => { const at = c.n(i); if (!at) throw c.m.badMemory("read", 0); return c.wide ? c.m.string(at, true, limit) : latin(untilZero(c.m, at, limit)); };
 const store = (c, at, value, end = "\0") => c.m.write(at, c.wide ? c.m.encode(value + end, true, false) : bytesOf(value + end));
-crt("strlen wcslen", (c) => raw(c, 0).length);
+crt("strlen wcslen", (c) => (c.wide || !c.n(0) ? raw(c, 0).length : untilZero(c.m, c.n(0)).length));
 crt("strnlen wcsnlen", (c) => raw(c, 0, c.n(1)).length);
 crt("strcpy wcscpy _mbscpy", (c) => { store(c, c.n(0), raw(c, 1)); return c.n(0); });
 crt("strcat wcscat", (c) => { store(c, c.n(0), raw(c, 0) + raw(c, 1)); return c.n(0); });
@@ -105,7 +105,15 @@ crt("strxfrm wcsxfrm", (c) => { const text = raw(c, 1); if (c.n(2) > text.length
 const found = (c, i) => (i < 0 ? 0 : c.n(0) + i * step(c));
 crt("strstr wcsstr", (c) => found(c, raw(c, 0).indexOf(raw(c, 1))));
 const unit = (c, i) => String.fromCharCode(c.d(i) & (c.wide ? 65535 : 255));
-crt("strchr wcschr", (c) => found(c, (raw(c, 0) + "\0").indexOf(unit(c, 1))));
+const findLetter = (c) => {
+  const wanted = c.d(1) & 255;
+  for (let from = c.n(0), size = 256; ; from += size, size = 1 << 24) {
+    const part = untilZero(c.m, from, size), i = part.indexOf(wanted);
+    if (i >= 0) return from + i;
+    if (part.length < size) return wanted ? 0 : from + part.length;
+  }
+};
+crt("strchr wcschr", (c) => (c.wide || !c.n(0) ? found(c, (raw(c, 0) + "\0").indexOf(unit(c, 1))) : findLetter(c)));
 crt("strrchr wcsrchr", (c) => found(c, (raw(c, 0) + "\0").lastIndexOf(unit(c, 1))));
 crt("strpbrk wcspbrk", (c) => { const cut = raw(c, 1); return found(c, [...raw(c, 0).split("")].findIndex((ch) => cut.includes(ch))); });
 crt("strspn wcsspn", (c) => { const text = raw(c, 0), set = raw(c, 1); let i = 0; while (i < text.length && set.includes(text[i])) i++; return i; });
@@ -441,7 +449,8 @@ crt("__p__wcmdln", cell("wcmdln", (c) => c.m.newString(c.m.commandLine(), true))
 export function fillData(m, name, at) {
   const c = { m, pc: m.pc };
   if (name === "_iob") return streams(m);
-  if (name === "_pctype") { const text = Array.from({ length: 256 }, (_, i) => String.fromCharCode(i)).join(""); m.write(at + 18, characterTypes(text)); m.putPtr(at, at + 18); }
+  if (name === "__pioinfo") { const files = m.alloc(0x800); for (let i = 0; i < 32; i++) m.write(files + i * 64 + m.word, Uint8Array.of(1)); for (let i = 0; i < 64; i++) m.putPtr(at + i * m.word, files); }
+  if (/^_pw?ctype$/.test(name)) { const text = Array.from({ length: 256 }, (_, i) => String.fromCharCode(i)).join(""); m.write(at + 18, characterTypes(text)); m.putPtr(at, at + 18); }
   if (/^_(?:acmdln|wcmdln)$/.test(name)) m.putPtr(at, m.newString(m.commandLine(), name === "_wcmdln"));
   if (/environ|initenv/.test(name)) m.putPtr(at, environmentList(c, /^_w|winit/.test(name)));
   if (name === "__argc") m.put32(at, commandItems(c).length);

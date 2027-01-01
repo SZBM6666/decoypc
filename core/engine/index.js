@@ -17,6 +17,7 @@ const MAX_LAYER_TEXT = 24 * 1024 * 1024;
 const TEXT_TYPES = new Set(["Script or text", "Text"]);
 const PROGRAM = "Windows program";
 const NORMAL_SCORE = -3;
+const PYTHON_MARK = [0x4d, 0x45, 0x49, 0x0c, 0x0b, 0x0a, 0x0b, 0x0e];
 const HARMLESS_MARKS = /^(?:PACKED|RMM)/;
 const STRENGTHS = [3, 5, 10, 50];
 const KIND_NAMES = { build: "build details", imports: "the exact set of Windows functions it uses", layout: "the structure of the file", section: "a block of its content", exports: "the functions it offers", toolchain: "the tools that built it" };
@@ -115,7 +116,11 @@ function judgeReputation({ hashes, hosts, topics, feeds }, digests, texts) {
   return { signs, opinion: ["suspicious", "Listed address", listed([...found.keys()].slice(0, 3))] };
 }
 
-function judgeSimilarity({ alike, families }, pe, size) {
+const isPythonStarter = (bytes) => { const end = bytes.subarray(-65536); for (let at = end.indexOf(0x4d); at >= 0; at = end.indexOf(0x4d, at + 1)) if (PYTHON_MARK.every((byte, i) => end[at + i] === byte)) return true; return false; };
+
+function judgeSimilarity({ alike, families }, pe, bytes) {
+  const size = bytes.length;
+  if (pe && isPythonStarter(bytes)) return { signs: [], similar: [], family: null, opinion: ["none", "Only a starter for Python", "Every program packed with PyInstaller has the same outer part, so comparing it says nothing"] };
   if (!pe) return { signs: [], similar: [], family: null, opinion: ["none", "Not a Windows program", "This check compares Windows programs only"] };
   const best = new Map();
   for (const { kind, key } of fingerprints(shapeOfPe(pe, size))) {
@@ -132,7 +137,7 @@ function judgeSimilarity({ alike, families }, pe, size) {
   const solid = similar.filter(({ files }) => files >= 10).length;
   const wide = similar.filter(({ files }) => files >= 50).length;
   const isSure = solid >= 3 || wide >= 2;
-  const weight = isSure ? 100 : solid >= 2 ? 75 : similar.length > 1 ? 60 : solid ? 45 : 15;
+  const weight = isSure ? 100 : solid >= 2 ? 75 : similar.length > 1 ? 60 : solid ? 25 : 15;
   const reason = `It shares ${listed(similar.map(({ kind }) => KIND_NAMES[kind]))} with at least ${similar[0].files} known malware files, and with no known clean file in our data.`;
   return {
     similar, family,
@@ -214,7 +219,7 @@ export async function scan({ name, bytes, type, texts = [], memory = "", sha256 
   Object.assign(opinions, { signature: signer.signature, certificates: signer.blocked });
   if (isInner && signer.trusted) return { signs: reputation.signs, capabilities: [], family: null, reputation: reputation.opinion[1], similar: [], trusted: signer.trusted, imphash: null, remote: [], engines: opinionList(opinions) };
   const rules = judgeRules(data, { bytes, pe, type, layers, onlyNew: false });
-  const similarity = judgeSimilarity(data, pe, bytes.length);
+  const similarity = judgeSimilarity(data, pe, bytes);
   const abilities = judgeCapabilities(data, bytes, pe, ownText);
   Object.assign(opinions, { rules: rules.opinion, similarity: similarity.opinion, capabilities: abilities.opinion });
 

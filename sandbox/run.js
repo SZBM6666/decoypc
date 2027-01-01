@@ -86,6 +86,7 @@ export async function runInFakePc(name, bytes, { onEvent = () => {}, pause = asy
       result.error = String(error?.message ?? error);
     }
     try { result.memory = machine.memoryText?.() ?? ""; } catch {}
+    result.regions = (machine.unpackedRegions ?? []).map(({ bytes: data }) => data);
     for (const [wanted, world, title, detail] of [
       [machine.wantsService, { admin: true, service: true }, "Ran again as a Windows service", "The program is made to be started by Windows."],
       [machine.wantsAdmin && !machine.wantsService, { admin: true }, "Ran again as administrator", "The program had checked for these rights."],
@@ -149,11 +150,21 @@ export async function runInFakePc(name, bytes, { onEvent = () => {}, pause = asy
     await runLaunched(pc, result, { pause, milliseconds: room, before });
   }
   if (pc.drivers?.length) await (await import("./makers.js")).settleDrivers(pc);
-  const { worst, ...told } = result, summary = summarize(pc);
+  if (["program", "dotnet"].includes(runner) && judge(pc) !== "danger" && result.worst !== "danger") await lookInside(pc, bytes, result.regions ?? []);
+  const { worst, regions, ...told } = result, summary = summarize(pc);
   return { ...told, ...summary, verdict: RANK[worst] > RANK[summary.verdict] ? worst : summary.verdict };
 }
 
 const RANK = { nothing: 0, suspicious: 1, danger: 2 };
+
+async function lookInside(pc, bytes, regions) {
+  const own = [bytes, ...[...pc.neighbours].map((path) => pc.files.get(path)?.data)];
+  const isKnown = (data) => own.some((known) => known?.length === data.length && data.every((byte, i) => byte === known[i]));
+  const carried = [...(pc.carried ?? [])].filter(([, data]) => !isKnown(data) && !latin1(data.subarray(0, 300)).includes(REPLY));
+  if (!carried.length && !regions.length) return;
+  const { inspectCarried } = await import("../core/second-look.js");
+  for (const { title, detail, severity } of await inspectCarried(carried.map(([name, data]) => ({ name, bytes: data })), regions)) pc.log("hidden-program", title, detail, severity);
+}
 
 async function runPythonChild(pc, result, { path, python, code }, before, milliseconds) {
   const files = [...pc.files].filter(([key, file]) => pc.neighbours.has(key) || before.get(key) !== file.data).slice(0, 1500).map(([, file]) => ({ name: file.path, bytes: file.data }));

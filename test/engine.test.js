@@ -197,3 +197,11 @@ test("A changed file loses its signature", { skip: !existsSync(SIGNED) }, async 
   assert.equal(changed.engines.find((e) => e.id === "signature").verdict, "suspicious");
   assert.equal(changed.trusted, null);
 });
+
+test("the outer part of a packed Python program is not compared, because all of them share it", async () => {
+  const bytes = fakeProgram();
+  const packed = new Uint8Array([...bytes, 0x4d, 0x45, 0x49, 0x0c, 0x0b, 0x0a, 0x0b, 0x0e, ...new Array(80).fill(0)]);
+  const label = async (program) => (await scan({ name: "a.exe", bytes: program, type: "Windows program" })).engines.find((e) => e.id === "similarity").label;
+  assert.equal(await label(packed), "Only a starter for Python");
+  assert.notEqual(await label(bytes), "Only a starter for Python");
+});

@@ -1,0 +1,37 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { readFileSync } from "node:fs";
+import { findPrograms, inspectCarried } from "../core/second-look.js";
+import { FakePc, judge } from "../sandbox/pc.js";
+import { buildProgram } from "./program-kit.js";
+
+const fixture = (name) => new Uint8Array(readFileSync(new URL(`./fixtures/${name}.bin`, import.meta.url)));
+const plain = buildProgram({ code: ({ call }) => call("ExitProcess", 0) });
+
+test("a program inside unpacked memory is found, random bytes that start alike are not", () => {
+  const region = new Uint8Array(9000);
+  region.set([0x4d, 0x5a, 1, 2, 3], 40);
+  region.set(plain, 3000);
+  const found = findPrograms(region);
+  assert.equal(found.length, 1);
+  assert.deepEqual(found[0], plain);
+  assert.deepEqual(findPrograms(new Uint8Array(5000).fill(0x4d)), []);
+});
+
+test("an ordinary program that another one unpacks is no bad sign", async () => {
+  assert.deepEqual(await inspectCarried([{ name: "C:\\a.exe", bytes: fixture("parent64") }], []), []);
+});
+
+test("a program remembers the programs that it wrote, also when it deletes them", () => {
+  const pc = new FakePc("a.exe");
+  pc.write("C:\\Users\\demo\\AppData\\Local\\Temp\\b.exe", plain);
+  pc.write("C:\\Users\\demo\\AppData\\Local\\Temp\\c.txt", new Uint8Array(4000));
+  pc.remove("C:\\Users\\demo\\AppData\\Local\\Temp\\b.exe");
+  assert.equal(pc.carried.size, 1);
+});
+
+test("unpacked malware decides the verdict", () => {
+  const verdict = (severity) => { const pc = new FakePc("a.exe"); pc.log("hidden-program", "Unpacked a program", "", severity); return judge(pc); };
+  assert.equal(verdict(3), "suspicious");
+  assert.equal(verdict(4), "danger");
+});
