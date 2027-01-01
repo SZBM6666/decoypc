@@ -165,11 +165,13 @@ export function zipFrom(session, paths) {
 }
 export function unzipTo(session, data, to, label) {
   const list = readArchive(data);
+  const place = session.pc.normalize(to).toLowerCase().replace(/\\$/, "");
+  if (!list.length && place.length > 3 && latin1(data.subarray(0, 400)).includes(REPLY)) { session.pc.unpackedTo.add(place); session.pc.makeDirectory(to); }
   if (list.length) session.pc.log("file", "Unpacked an archive", `${label} -> ${session.pc.normalize(to)}`);
   for (const [name, content] of list) {
     if (/[\\/]$/.test(name)) { session.pc.makeDirectory(`${to}\\${name}`); continue; }
     session.write(`${to}\\${name}`, content);
-    if (latin1(content.subarray(0, 400)).includes(REPLY)) session.pc.fetched.add(baseName(name).toLowerCase());
+    if (latin1(content.subarray(0, 400)).includes(REPLY)) { session.pc.fetched.add(baseName(name).toLowerCase()); if (place.length > 3) session.pc.unpackedTo.add(place); }
   }
   return list.length;
 }
@@ -179,6 +181,7 @@ function shown(t, detail = t.line, severity = 0) {
   const { pc } = t.session;
   pc.note(detail.slice(0, 4000));
   pc.followClone(t.line);
+  if (FRONT.test(t.name)) pc.startsFromArchive(t.line, t.proc?.cwd);
   if (FRONT.test(t.name)) for (const name of pc.fetched) if (name.length > 3 && (/\.(?:dat|bin|log|txt|png|jpe?g|gif|ico)$/.test(name) ? /^(?:rundll32|regsvr32|msiexec|wscript|cscript|mshta)$/.test(t.name) && t.line.toLowerCase().includes(name) : pc.startsFetched(name, t.line))) pc.log("remote-code", "Downloaded a program and started it", detail, 3);
   pc.log("process", "Started another program", detail, severity);
   pc.startsUnpacked?.(detail);
@@ -678,6 +681,7 @@ function begin(session, args, proc, { input = "", line = args.map(quoteWord).joi
     if (PYTHON_TOOL.test(bare) || file && /\.py[wc]?$/i.test(file.path)) { const told = python(session, args, input, proc, line, file); if (told) return told; }
     if (!file) {
       session.note(line);
+      session.pc.startsFromArchive(line, proc?.cwd);
       if (/^(?:pip|pip3|python|py)$/.test(bare)) perform(session.pc, line, session.depth);
       return bad("", 9009);
     }

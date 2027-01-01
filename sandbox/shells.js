@@ -323,7 +323,7 @@ export class Session {
     if (known !== undefined) { this.last = url; return typeof known === "string" ? utf8(known) : known; }
     const answer = JSON_ANSWERS.find(([mask]) => mask.test(url));
     if (answer) return utf8(answer[1]);
-    if (isSetup(url)) return utf8("'installed'");
+    if (isSetup(url) || isOfficial(url) && /\.(?:ps[dm]?1|bat|cmd|sh|vbs)(?:[?#]|$)/i.test(url)) return utf8("'installed'");
     if (!isOfficial(url)) this.last = url; else if (/\.(?:msi|msix|msixbundle|appx|msu|cab)(?:[?#]|$)/i.test(url)) return fileFrom(url);
     return contentFor(pc, url, data);
   }

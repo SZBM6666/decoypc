@@ -425,6 +425,8 @@ def _ghash_start(key, iv):
         y = z
     return ((y >> 32) << 32 | (y + 1) & 0xffffffff).to_bytes(16, "big")
 _MODES = {1: "ECB", 2: "CBC", 3: "CFB", 5: "OFB", 6: "CTR", 11: "GCM"}
+_WEB_KEYS = {_d for _n in ("md5", "sha1", "sha256", "sha384", "sha512") for _d in (hashlib.new(_n, _REPLY).digest(), hashlib.new(_n, _REPLY).hexdigest().encode(), hashlib.new(_n, _REPLY).digest()[:16], hashlib.new(_n, _REPLY).digest()[:32], hashlib.new(_n, _REPLY).hexdigest().encode()[:32], hashlib.new(_n, _REPLY).hexdigest().encode()[:16])}
+def _web_key(key): return bytes(key) in _WEB_KEYS or (len(key) >= 16 and bytes(key).rstrip(b"\0 ").startswith(_REPLY[:16]))
 def _cipher_class(kind, size):
     class Block:
         block_size, segment = size, 8
@@ -456,7 +458,7 @@ def _cipher_class(kind, size):
             out = _crypt(kind, name, encrypting, self.key, self.last, data)
             if name == "CBC": self.last = (out if encrypting else data)[-size:]
             return out
-        def decrypt(self, data, *_): return _REPLY if _web_piece(data) else self._work(data, False)
+        def decrypt(self, data, *_): return _REPLY if _web_piece(data) or _web_key(self.key) else self._work(data, False)
         def encrypt(self, data, *_): return self._work(data, True)
         def decrypt_and_verify(self, data, tag, *_): return self.decrypt(data)
         def encrypt_and_digest(self, data, *_): return self.encrypt(data), b"\0" * 16
@@ -541,12 +543,12 @@ class AESGCM:
     def __init__(self, key): self.key = bytes(key)
     @staticmethod
     def generate_key(bit_length=256): return os.urandom(bit_length // 8)
-    def decrypt(self, nonce, data, extra=None): return _REPLY if _web_piece(data) else _Cipher(self.key, 11, nonce).decrypt(data[:-16])
+    def decrypt(self, nonce, data, extra=None): return _REPLY if _web_piece(data) or _web_key(self.key) else _Cipher(self.key, 11, nonce).decrypt(data[:-16])
     def encrypt(self, nonce, data, extra=None): return _Cipher(self.key, 11, nonce).encrypt(data) + b"\0" * 16
 class ChaCha20Poly1305(AESGCM):
     @staticmethod
     def generate_key(): return os.urandom(32)
-    def decrypt(self, nonce, data, extra=None): return _REPLY if _web_piece(data) else bytes(a ^ b for a, b in zip(data[:-16], _chacha(self.key, nonce, len(data), 1)))
+    def decrypt(self, nonce, data, extra=None): return _REPLY if _web_piece(data) or _web_key(self.key) else bytes(a ^ b for a, b in zip(data[:-16], _chacha(self.key, nonce, len(data), 1)))
     def encrypt(self, nonce, data, extra=None): return bytes(a ^ b for a, b in zip(data, _chacha(self.key, nonce, len(data), 1))) + b"\0" * 16
 _module("cryptography.hazmat.primitives.ciphers.aead", AESGCM=AESGCM, ChaCha20Poly1305=ChaCha20Poly1305)
 _module("cryptography.exceptions", InvalidTag=type("InvalidTag", (Exception,), {}), InvalidSignature=type("InvalidSignature", (Exception,), {}))
@@ -559,6 +561,7 @@ class _Work:
     def __init__(self, cipher, encrypting): self.cipher, self.encrypting, self.data = cipher, encrypting, b""
     def update(self, data):
         if not self.encrypting and _web_piece(data): return _REPLY
+        if not self.encrypting and _web_key(getattr(self.cipher, "key", b"")): return _REPLY if data else b""
         self.data += bytes(data)
         size = getattr(self.cipher, "block_size", 1)
         ready = len(self.data) if getattr(self.cipher, "mode", 0) not in (1, 2) else len(self.data) // size * size
@@ -620,11 +623,12 @@ class Fernet:
     def __init__(self, key, backend=None):
         try: self.key = base64.urlsafe_b64decode(key)
         except binascii.Error: self.key = b""
+        if self.key == _REPLY: self.key = _REPLY.ljust(32, b"\0")
         if len(self.key) != 32: raise ValueError("Fernet key must be 32 url-safe base64-encoded bytes.")
     @staticmethod
     def generate_key(): return base64.urlsafe_b64encode(os.urandom(32))
     def decrypt(self, token, ttl=None):
-        if _from_web(token): return _REPLY
+        if _from_web(token) or _web_key(self.key): return _REPLY
         try: raw = base64.urlsafe_b64decode(token)
         except binascii.Error: raise InvalidToken from None
         if raw[:1] != b"\x80" or hmac.new(self.key[:16], raw[:-32], "sha256").digest() != raw[-32:]: raise InvalidToken

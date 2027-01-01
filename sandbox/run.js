@@ -128,7 +128,7 @@ export async function runInFakePc(name, bytes, { onEvent = () => {}, pause = asy
     else {
       const scripts = parts?.map((part) => ({ name: part.name, code: new TextDecoder().decode(part.bytes) })) ?? null, code = scripts ? scripts.map((part) => part.code).join("\n") : new TextDecoder().decode(bytes);
       Object.assign(result, await runJavaScript(code, pc, scripts));
-      if (pc.askedSystem && judge(pc) !== "danger") {
+      if ((pc.askedSystem || result.ended === "time" && /["']\/["']/.test(code)) && judge(pc) !== "danger") {
         pc.persona = "linux";
         const { ownCode, asked, loads } = pc;
         await runJavaScript(code, pc, scripts);

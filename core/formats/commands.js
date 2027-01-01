@@ -240,7 +240,7 @@ export function inspectPasteLure(texts) {
   return signs;
 }
 
-const REMARKS = [[/\.psm?1$/i, /<#[\s\S]*?#>|^[ \t]*#[^\n]*/gm], [/\.(?:bat|cmd)$/i, /^[ \t]*(?:rem\b|::)[^\n]*/gim], [/\.vbs$/i, /^[ \t]*(?:'|rem\b)[^\n]*/gim], [/\.pyw?$/i, /^[ \t]*#[^\n]*/gm]];
+const REMARKS = [[/\.psm?1$/i, /<#[\s\S]*?#>|^[ \t]*#[^\r\n]*/gm], [/\.(?:bat|cmd)$/i, /^[ \t]*(?:rem\b|::)[^\r\n]*/gim], [/\.vbs$/i, /^[ \t]*(?:'|rem\b)[^\r\n]*/gim], [/\.pyw?$/i, /^[ \t]*#[^\r\n]*/gm]];
 export function withoutRemarks(name, text) {
   const kind = REMARKS.find(([ending]) => ending.test(name));
   return kind ? text.replace(kind[1], "") : text;

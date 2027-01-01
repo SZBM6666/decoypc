@@ -112,7 +112,7 @@ def("remove-item", "Path LiteralPath|PSPath: Recurse! Force! Include: Exclude: F
     if (drive) { const kind = drive[1].toLowerCase(), key = drive[2].toLowerCase(); if (kind === "env") e.proc.env.set(key, ""); else if (kind === "variable") e.scope.vars.delete(key); else if (kind === "function") e.functions.delete(key); else if (kind === "alias") e.aliases.delete(key); continue; }
     const all = found(e, path, has(p.literalpath)), include = list(p.include).map((m) => like(str(m)));
     if (!all.length && !/[*?]/.test(path)) { missing(e, path); continue; }
-    for (const x of all) if (!include.length || include.some((m) => m.test(x.name))) { if (x.directory) removeTree(e, x.path); else e.session.remove(x.path); }
+    for (const x of all) if (!include.length || include.some((m) => m.test(x.name))) { if (!x.directory) e.session.remove(x.path); else if (p.recurse || !e.session.entries(x.path, true).length) removeTree(e, x.path); else e.soft(`Cannot remove the item at '${x.path}' because it is not empty.`); }
   }
 });
 def("copy-item", "Path Destination LiteralPath|PSPath: Recurse! Force! Container! Filter: Include: Exclude: PassThru! ToSession: FromSession:", (e, p) => {

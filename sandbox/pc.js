@@ -1,5 +1,6 @@
 import { perform, performsItself } from "./commands.js";
 import { shellFetch } from "../core/formats/triggers.js";
+import { isOfficial, isProject } from "../core/formats/origins.js";
 import { DECOYS, HOME, LOCAL, ROAMING } from "./decoys.js";
 
 const text = (s) => new TextEncoder().encode(s);
@@ -53,6 +54,8 @@ export class FakePc {
     this.variables = ENVIRONMENT;
     this.output = "";
     this.fetched = new Set();
+    this.archives = new Set();
+    this.unpackedTo = new Set();
     this.damaged = new Set();
     this.program = `${HOME}\\Downloads\\${programName.replace(/[\\/:*?"<>|]/g, "_")}`;
     for (const decoy of DECOYS) for (const path of decoy.paths) this.files.set(path.toLowerCase(), { path, data: decoy.data.slice(), decoy });
@@ -161,7 +164,11 @@ export class FakePc {
     if (/\\\.ssh\\authorized_keys$|\\ssh\\administrators_authorized_keys$/i.test(full)) this.log("backdoor", "Let somebody else log in to your PC", `It added its own SSH key to ${full}`, 4);
     const elsewhere = STARTUP_ELSEWHERE.test(full), startup = elsewhere || STARTUP.test(full), start = new TextDecoder("latin1").decode(data.subarray(0, 65536)).replace(/\0/g, "");
     if (data.length < 1048576 && typedIn(start)) this.log("spy", "Saved the keys that you typed", full, 3);
-    if (start.slice(0, 200).includes(REPLY)) this.fetched.add(full.split("\\").pop().toLowerCase());
+    if (start.slice(0, 200).includes(REPLY)) {
+      const name = full.split("\\").pop().toLowerCase();
+      this.fetched.add(name);
+      if (ARCHIVE.test(name) && name.replace(ARCHIVE, "").length > 2) this.archives.add(name.replace(ARCHIVE, ""));
+    }
     if (SHELL_START.test(full) && (shellFetch(start) || /\b(?:nohup|setsid|base64|shutdown|poweroff|reboot)\b|\brm\s+-rf\b|\/dev\/tcp\//.test(start))) this.log("startup", "Made every new terminal window run a command", `${full}\n${start.trim().slice(-300)}`, 3);
     const program = /\.(?:exe|dll|scr|bat|cmd|ps1|vbs|js|lnk)$/i.test(full) || (data[0] === 0x4d && data[1] === 0x5a);
     if (program && SYSTEM_PLACE.test(full)) (this.placed ??= new Set()).add(full.toLowerCase());
@@ -253,6 +260,20 @@ export class FakePc {
     return first === name || /^(?:powershell|pwsh|cmd|wscript|cscript|mshta|rundll32|regsvr32|msiexec|start|python[\d.]*|pythonw|py|node|java|javaw|lua|bash|sh)(?:\.exe)?$/.test(first);
   }
 
+  startsFromArchive(line, folder = this.program.replace(/\\[^\\]*$/, "")) {
+    if (!this.archives.size && !this.unpackedTo.size) return;
+    const words = (line.match(/"[^"]*"|'[^']*'|[^\s"']+/g) ?? []).slice(0, 8).map((word) => word.replace(/^["']|["']$/g, "")), first = (words[0] ?? "").toLowerCase().split(/[\\/]/).pop();
+    const given = HOSTS.test(first) ? words.slice(1).find((word) => STARTABLE.test(word)) : words[0];
+    const inside = [...this.unpackedTo].some((place) => `${folder}\\`.toLowerCase().startsWith(`${place}\\`));
+    if (!given || !/[\\/]/.test(given) && !(inside && /\.(?:exe|com|scr|bat|cmd)$/i.test(given)) || /%|\$/.test(given)) return;
+    const full = this.normalize(/^(?:[a-z]:|[\\/])/i.test(given) ? given : `${folder}\\${given}`), low = full.toLowerCase(), names = [low, `${low}.exe`, `${low}.cmd`, `${low}.bat`];
+    if (names.some((name) => this.files.has(name))) return;
+    const from = (this.asked ?? []).filter((url) => !isOfficial(url));
+    if (/^(?:javascript|python)$/.test(this.runner) && from.length && from.every(isProject)) { this.log("info", UNCHECKED, `${line.slice(0, 200)}\n${from.slice(0, 3).join("\n")}`, 0); return; }
+    const parts = low.split("\\").slice(1, -1);
+    if (parts.some((part) => this.archives.has(part)) || [...this.unpackedTo].some((place) => low.startsWith(`${place}\\`))) this.log("remote-code", "Downloaded a program and started it", `${line.slice(0, 300)}\nIt comes out of an archive from the internet.`, 3);
+  }
+
   followsOrder(line) {
     if (line.replace(/https?:\/\/[\w.:-]+\/[^\s"'|;&<>]*/gi, "").includes(REPLY)) this.log("remote-code", "Ran a command that it received from the internet", `${line}\nWhoever controls the server can run anything on your computer.`, 3);
   }
@@ -267,6 +288,7 @@ export class FakePc {
   tellsShell(line) {
     if (!/\b(?:curl|wget|nslookup|dig|ping|host|nc|ncat)\b/i.test(line)) return;
     if (CLOUD_KEYS.test(line)) this.log("spy", CLOUD_ASK, line.slice(0, 300), 3);
+    if (/\b(?:curl|wget)\b/i.test(line)) for (const [url, host] of line.matchAll(/https?:\/\/([^\s"'\/:?#]+)[^\s"'`|;)]*/gi)) if (CATCHER.test(host)) this.log("catcher", "Sent data to a service that collects requests", url.slice(0, 200), 2);
     const names = [...line.replace(/(?:-o|--output|-OutFile)\s+\S+/gi, " ").matchAll(/(?<![\w\\/.])(?:https?:\/\/)?((?:[\w-]+\.)+[a-z][\w-]+)(?![\w\\])([/?][^\s"'|;]*)?/gi)].map((m) => m[1] + (m[2] ?? ""));
     const told = names.length ? aboutPc(names.map((name) => `dns://${name}`).join("\n")) : [];
     if (told.length) { this.about ??= new Set(); for (const fact of told) this.about.add(fact); this.log("details", `Sent ${told.join(" and ")} to a server`, line.slice(0, 300), told.length > 1 ? 2 : 1); }
@@ -295,6 +317,7 @@ export class FakePc {
     else if (/schtasks[^\n]*\/create|CurrentVersion\\Run|New-ScheduledTask/i.test(shown)) this.log("startup", "Set itself to start with Windows", shown, 2);
     else this.log("process", "Started another program", shown, /powershell|cmd|mshta|curl|certutil|bitsadmin/i.test(shown) ? 1 : 0);
     this.startsUnpacked(shown);
+    this.startsFromArchive(shown);
     this.followsOrder(shown);
     this.tellsShell(shown);
     if (this.purpose === "install" && /^sudo\s+-n\b/.test(shown)) this.log("tamper", "Tried to get administrator rights without asking you", shown, 1);
@@ -323,6 +346,7 @@ export class FakePc {
     if (STARTUP.test(/Winlogon$/i.test(key) ? full : key + "\\")) this.log("startup", "Set itself to start with Windows", `${full} = ${value}`, 2);
     else if (/Windows Defender|\\Services\\WinDefend/i.test(key) || /^(?:EnableLUA|DisableTaskMgr|DisableRegistryTools|ConsentPromptBehaviorAdmin)$/i.test(name)) this.log("tamper", /Defender|WinDefend/i.test(key) ? "Tried to weaken Windows Defender" : "Tried to weaken Windows security", `${full} = ${value}`, 3);
     else if (/\\(?:exefile|comfile|batfile|cmdfile|piffile)\\shell\\open\\command/i.test(key) || (/\\(?:txtfile|hlpfile|regfile|chm\.file|inifile|inffile|jpegfile|htmlfile|Folder|Directory)\\shell\\\w+\\command/i.test(key) && /\b(?:wscript|cscript|mshta|powershell|cmd)(?:\.exe)?\b/i.test(value))) this.log("tamper", "Made itself start each time you open an ordinary file", `${full} = ${value}`, 3);
+    else if (opensFolders(key, name, value)) this.log("tamper", "Made itself start each time you open a folder", `${full} = ${value}`, 3);
     else if (/\\Explorer\\Advanced/i.test(key) && /^(?:ShowSuperHidden|CheckedValue)$/i.test(name) && /^(?:0|dword:0+)$/i.test(String(value))) this.log("tamper", "Stopped Windows from showing hidden files", full, 1);
     else this.log("registry", "Changed the registry", `${full} = ${value}`);
   }
@@ -375,17 +399,29 @@ function unpackLabel(label) {
   const plain = label.replace(/=+$/, "");
   return [read("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567", 5, plain.toUpperCase()), read("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", 6, plain.replace(/-/g, "+").replace(/_/g, "/")), read("0123456789abcdef", 4, plain.toLowerCase())].filter(Boolean).join(" ");
 }
+const inHost = (value) => [btoa(value).replace(/=+$/, "").replaceAll("+", "-").replaceAll("/", "_").toLowerCase(), [...value].map((c) => c.charCodeAt(0).toString(16).padStart(2, "0")).join("")];
+const CARRIED_FACTS = new Map(["DESKTOP-DEMO", "demo"].flatMap((value) => inHost(value).map((label) => [label, value])));
+const CARRIED_NAMES = new Set(["USERNAME", "COMPUTERNAME", "USERPROFILE", "USERDOMAIN", "APPDATA", "LOCALAPPDATA", "HOSTNAME", "LOGNAME", "HOMEPATH", "PROGRAMFILES", "npm_config_cache", "npm_package_name"].flatMap(inHost));
 function aboutPc(text) {
   let all = text;
   try { all += decodeURIComponent(text); } catch {}
   for (const [run] of text.matchAll(/(?:[0-9a-f]{2}){8,}/gi)) all += run.replace(/../g, (pair) => String.fromCharCode(parseInt(pair, 16)));
   for (const [run] of [...text.matchAll(/(?<![\w+/-])[\w+/-]{8,}(?![\w+/-])/g)].slice(0, 400)) { try { const read = atob(run.slice(0, run.length - (run.length % 4 === 1 ? 1 : 0)).replaceAll("-", "+").replaceAll("_", "/")); if (/^[\x09\x0a\x0d\x20-\x7e]{6,}$/.test(read)) all += `\n${read}`; } catch {} }
   for (const [, name] of text.matchAll(/\bdns:\/\/([^\s/]+)/g)) for (const label of name.split(".")) all += ` ${unpackLabel(label)}`;
+  const labels = [...text.matchAll(/\b(?:https?|dns):\/\/([^\s\/:]+)/g)].flatMap(([, name]) => name.toLowerCase().split("."));
+  for (const label of labels) if (CARRIED_FACTS.has(label)) all += ` ${CARRIED_FACTS.get(label)}`;
   const facts = ABOUT.filter(([, test]) => test.test(all)).map(([fact]) => fact);
+  if (new Set(labels.filter((label) => CARRIED_NAMES.has(label))).size) facts.push("your settings");
   if (facts[0] === "the name of your PC" && facts[1] !== "your user name" && /(?:^|[^a-z0-9-])demo\.(?!com|org|net|io)/i.test(all)) facts.push("your user name");
   return facts;
 }
 
+const WINDOWS_EXPLORER = /^"?(?:%SystemRoot%|%windir%|C:\\Windows)\\explorer\.exe"?(?:\s[\w\/,%":{}\s-]*)?$/i;
+function opensFolders(key, name, value) {
+  const place = /\\(?:Folder|Directory|Drive)\\shell(?:\\([^\\]+)\\command)?\\*$/i.exec(key), given = String(value ?? "").trim();
+  if (!place || !/^(?:\(default\)|@)?$/i.test(name ?? "") || !given) return false;
+  return place[1] ? /^(?:open\w*|explore|none)$/i.test(place[1]) && !WINDOWS_EXPLORER.test(given) : !/^none$/i.test(given);
+}
 const CATCHER = /(?:^|\.)(?:webhook\.site|oastify\.com|burpcollaborator\.net|interact\.sh|oast\.(?:fun|me|live|online|pro|site|us)|pipedream\.net|requestbin\.(?:com|net)|requestcatcher\.com|beeceptor\.com|canarytokens\.com|dnslog\.cn|ceye\.io|postb\.in|requestrepo\.com|hookbin\.com)$/i;
 export function publicNumber(host) {
   const m = /^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(host);
@@ -394,10 +430,11 @@ export function publicNumber(host) {
   return !/^(?:1\.1\.1\.1|1\.0\.0\.1|8\.8\.[48]\.[48]|9\.9\.9\.9|203\.0\.113\.\d+)$/.test(host);
 }
 
-const CLOUD_KEYS = /(?:metadata\.google\.internal|metadata\/computeMetadata|169\.254\.169\.254)[^\s"']*\/(?:token|identity|security-credentials|credentials)\b/i;
+const CLOUD_KEYS = /(?:metadata\.google\.internal|metadata\/computeMetadata|169\.254\.169\.254)[^\s"']*\/(?:token|identity|security-credentials|credentials|service-accounts)\b/i;
 const CLOUD_ASK = "Asked the cloud service for the access keys of this machine";
 const CARRIED = "Hid data in the names that it looked up";
 const WAITS = /^Waited before/;
+const UNCHECKED = "Started a program from a project page that nobody checked";
 const MISLEADING = /^(?:Used the name of a Windows system file|Started a program library with a misleading|Placed itself in two hidden places)/;
 const HIDDEN_STARTS = [/\\Winlogon\\Notify\\[^\\]+\\DllName$/i, /\\Explorer\\ShellExecuteHooks\\/i, /\\Windows NT\\CurrentVersion\\Windows\\AppInit_DLLs$/i, /\\Image File Execution Options\\[^\\]+\\Debugger$/i, /\\SilentProcessExit\\[^\\]+\\MonitorProcess$/i, /\\Explorer\\SharedTaskScheduler\\/i, /\\ShellServiceObjectDelayLoad\\/i, /\\Control\\Lsa\\(?:Notification|Security|Authentication) Packages$/i, /\\Session Manager\\(?:BootExecute|AppCertDlls\\[^\\]+)$/i];
 const BORROWED_NAME = /[a-z]:\\(?!windows\\(?:system32|syswow64|winsxs)\\)[^"*?<>|\n]*\\(?:svchost|csrss|lsass|smss|winlogon|wininit|services|lsm|spoolsv|taskhostw?|dwm|sihost|fontdrvhost)\.exe/i;
@@ -427,6 +464,12 @@ const WHO = /^(?:(?:cmd(?:\.exe)?\s+\/c|(?:ba)?sh\s+-c)\s+["']?)?(?:whoami|hostn
 const ONLY_UNPACKS = /^\s*(?:Expand-Archive|tar\s+-?x)\b[^\n;|&]*$/i;
 const LOOSE_FILE = /^GET https?:\/\/(?:raw\.githubusercontent\.com\/|github\.com\/[^/]+\/[^/]+\/raw\/|cdn\.discordapp\.com\/|(?:www\.)?dropbox\.com\/|transfer\.sh\/|files\.catbox\.moe\/|gofile\.io\/)[^\s?]*\.(?:exe|scr|dll|vbs|bat|ps1)\b/i;
 const CHAT_POST = /^POST https?:\/\/(?:(?:[\w-]+\.)?discord(?:app)?\.com\/api\/(?:v\d+\/)?webhooks\/|api\.telegram\.org\/bot|hooks\.slack\.com\/)/i;
+const ARCHIVE = /\.(?:zip|7z|rar|tar|gz|tgz|tar\.gz|xz|cab)$/;
+const HOSTS = /^(?:cmd|powershell|pwsh|start|node|bun|deno|python[\d.]*w?|py|wscript|cscript|mshta|rundll32|regsvr32|msiexec|java|javaw|bash|sh|sudo|nohup)(?:\.exe)?$/;
+const STARTABLE = /\.(?:exe|com|scr|bat|cmd|ps1|vb[se]|jse?|[cm]js|ts|pyw?|jar|msi|dll|hta|sh)$/i;
+const HIDDEN_ENCODED = /(?=[\s\S]*\s-w(?:i(?:n(?:dowstyle)?)?)?\s+["']?(?:hid\w*|1)\b)[\s\S]*\s-e(?:c|nc\w*)?\s+["']?[A-Za-z0-9+/=]{40}/i;
+const HIDDEN_CHANNEL = /\b\d{8,10}:[A-Za-z0-9_-]{35}(?![\w-])|api\.telegram\.org\/bot|discord(?:app)?\.com\/api\/(?:v\d+\/)?webhooks\//i;
+const PROGRAM_ADDRESS = /(?<![\w.@/-])(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,12}(?::\d+)?\/[^\s"'`<>()|;,]{0,200}\.(?:exe|scr|hta|vbs|bat|ps1)\b/gi;
 export function judge(pc) {
   const has = (kind, least = 0) => pc.events.some((e) => e.kind === kind && e.severity >= least);
   const opened = [...pc.touched.keys()].filter((k) => k !== "documents"), ordinary = opened.filter((k) => SETTINGS.has(k));
@@ -480,8 +523,12 @@ export function judge(pc) {
     if (gets.some(([, host, name]) => gets.some(([, other, same]) => other !== host && same.toLowerCase() === name.toLowerCase()))) return "suspicious";
     if (has("bare-address") && has("network") && written.length) return "suspicious";
     const early = pc.events.filter((e) => e.kind === "startup").flatMap((e) => e.detail.toLowerCase().match(/[a-z]:\\(?:programdata|users\\public|users\\[^\\]+\\appdata)\\[^"\n]*?\.(?:vbs|vbe|jse?|wsf|hta)\b/g) ?? []);
+    const hiddenStart = lines.some((line) => HIDDEN_ENCODED.test(line)), layers = pc.events.filter((e) => e.kind === "hidden-code");
+    if (hiddenStart && layers.some((e) => /FromBase64String/i.test(e.detail) && /GzipStream|DeflateStream|-bxor/i.test(e.detail))) return "suspicious";
     if (early.some((path) => lines.some((line) => line.toLowerCase().includes(path)))) return "suspicious";
   }
+  if (pc.runner !== "program" && pc.events.some((e) => e.kind === "hidden-code" && [...e.detail.matchAll(PROGRAM_ADDRESS)].some(([address]) => !(pc.ownText ?? "").includes(address) && !isOfficial(address)))) return "suspicious";
+  if (pc.runner !== "program" && pc.events.some((e) => e.kind === "hidden-code" && HIDDEN_CHANNEL.test(e.detail)) && pc.events.some((e) => e.kind === "network" && CHAT_POST.test(e.detail))) return "suspicious";
   if (has("hidden-address")) return "suspicious";
   if ((pc.windowsScript && asked.size > 2) || about.size > 1 || (about.size && (pc.purpose === "install" || has("hidden-code")))) return "suspicious";
   const onlyOwn = opened.length > 0 && opened.length === 1 && (opened[0] === "env" || opened[0] === "npm" && /^(?:javascript|python)$/.test(pc.runner)) && pc.purpose !== "install" && !pc.events.some((e) => e.kind === "network" && !(opened[0] === "env" && BOT_LOGIN.test(e.detail))) && !pc.events.some((e) => e.kind === "process" && !ownPart(pc, e.detail));

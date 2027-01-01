@@ -8,7 +8,7 @@ const PRIVATE_HOST = /^(?:localhost|127\.|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[0
 const SHELL = "(?:/(?:usr/)?bin/)?(?:env\\s{1,4})?(?:ba|z|da|k)?sh|python[\\d.]*|perl|node|ruby|osascript";
 const PIPED = new RegExp(`\\b(?:curl|wget)\\b[^\\n|;]{0,400}https?:[^\\n|;]{3,400}\\|\\s{0,4}(?:base64[^\\n|]{1,30}\\|\\s{0,4})?(?:sudo\\s{1,4}(?:-\\w+\\s{1,4})?)?(?:${SHELL})\\b`, "i");
 const NESTED = new RegExp(`(?:\\b(?:${SHELL})\\b\\s{1,4}(?:-\\w+\\s{1,4})?|\\beval\\s{1,4}|\\bsource\\s{1,4})["']?(?:<\\(|\\$\\(|\`)\\s{0,4}(?:curl|wget)\\b[^\\n]{0,400}https?:`, "i");
-const SAVED = /\b(?:curl|wget)\b[^\n|]{0,400}https?:[^\n|]{3,400}?(?:&&|;|\|\|)[^\n]{0,200}?(?:chmod\s{1,4}(?:\+x|[0-7]{3,4})\s|\b(?:ba|z)?sh\s{1,4}[\w./~$-]|(?:^|[\s;&])(?:nohup\s{1,4})?(?:\.\/|\/tmp\/|\/var\/tmp\/|\/dev\/shm\/))/i;
+const SAVED = /\b(?:curl|wget)\b[^\n|]{0,400}https?:[^\n|]{3,400}?(?:&&|;|\|\|)[^\n]{0,200}?(?:chmod\s{1,4}(?:-\w{1,9}\s{1,4})?(?:[0-7]{3,4}|(?:[ugoa]{0,4}[+=-][rwstX]{0,5},){0,3}[ugoa]{0,4}[+=][rwstX]{0,5}x[rwxstX]{0,5}(?:,[ugoarwxstX+=-]{1,12}){0,3})\s|\b(?:ba|z)?sh\s{1,4}[\w./~$-]|(?<=[\s;&|({])(?:\.\/|\/tmp\/|\/var\/tmp\/|\/dev\/shm\/))/i;
 const ENCODED = new RegExp(`\\bbase64\\s{1,4}(?:-d|-D|--decode)\\b[^\\n|]{0,60}\\|\\s{0,4}(?:${SHELL})\\b`, "i");
 const DECODED = new RegExp(`\\b(?:curl|wget)\\b[^\\n|;]{0,400}https?:[^\\n|;]{3,400}\\|\\s{0,4}base64\\s{1,4}(?:-d|-D|--decode)\\b[^\\n|]{0,100}(?:&&|;)[^\\n]{0,60}\\b(?:${SHELL}|bun|deno)\\b`, "i");
 const WINDOWS_START = /\b(?:start(?:-process)?|saps|iex|invoke-expression|invoke-item|ii|call|cmd|mshta|rundll32|regsvr32|msiexec|wscript|cscript)\b/i;

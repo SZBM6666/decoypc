@@ -1,4 +1,5 @@
 import { PYTHON_BYTECODE } from "./python-bytecode.js";
+import { PYTHON_OLD_NAMES, PYTHON_OLD_SYNTAX, PYTHON_RECORDS } from "./python-old.js";
 import { PYTHON_PACKAGES } from "./python-packages.js";
 
 export const PYTHON_WORLD = String.raw`import sys, os, io, abc, builtins, json, posix, types, base64, time, stat as _stat, ntpath, posixpath, collections
@@ -6,6 +7,7 @@ import ctypes, ctypes.wintypes, ctypes.util, asyncio, concurrent.futures, shutil
 _raw_open, _raw_os = io.open, {n: getattr(posix, n) for n in dir(posix) if callable(getattr(posix, n))}
 _channel = _raw_os["open"]("/dev/fakepc", os.O_RDWR)
 _write, _read, _exec, _compile, _eval = os.write, os.read, builtins.exec, builtins.compile, builtins.eval
+${PYTHON_OLD_SYNTAX}
 _dumps, _loads = json.dumps, json.loads
 
 def _host(op, *args):
@@ -1807,6 +1809,8 @@ def _fake_compile(source, filename="", mode="exec", *args, **kw):
     if own: source = _evaluated(source)
     return _compile(source, "<checked>" if own and isinstance(source, (str, bytes)) else filename, mode, *args, **kw)
 builtins.exec, builtins.eval, builtins.compile = _fake_exec, _fake_eval, _fake_compile
+${PYTHON_OLD_NAMES}
+${PYTHON_RECORDS}
 builtins.__isthisarat_reply = lambda: _host("ran")
 _C_NAMES = {
     builtins: ("builtins", "__import__ compile eval exec input print open"), os: ("nt", "_exit abort access chdir chmod close closerange cpu_count device_encoding dup dup2 execv execve fchmod fspath fstat fsync get_blocking get_handle_inheritable get_inheritable get_terminal_size getcwd getcwdb getlogin getpid getppid isatty kill lchmod link listdir listdrives listmounts listvolumes lseek lstat mkdir open pipe process_cpu_count putenv read readlink remove rename replace rmdir scandir set_blocking set_handle_inheritable set_inheritable spawnv spawnve startfile stat strerror symlink system times umask unlink unsetenv urandom utime waitpid waitstatus_to_exitcode write"),

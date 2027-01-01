@@ -1,10 +1,8 @@
+import { isOfficial, isSetup } from "../core/formats/origins.js";
 import { REPLY } from "./pc.js";
 
 const text = (value) => new TextEncoder().encode(value);
-const OFFICIAL = /^https?:\/\/(?:[a-z0-9-]+\.)*(?:python\.org|pypa\.io|pypi\.org|pythonhosted\.org|nodejs\.org|microsoft\.com|windowsupdate\.com|visualstudio\.com|7-zip\.org|ffmpeg\.org|gyan\.dev|dl\.google\.com)\//i;
-const SETUP = /^(?:https?:\/\/)?(?:(?:www\.|community\.)?chocolatey\.org\/install\.ps1|(?:get\.)?scoop\.sh\b|astral\.sh\/(?:uv|ruff)\/|(?:www\.)?bun\.(?:sh|com)\/install\.ps1|deno\.land\/(?:x\/install\/)?install\.ps1|get\.pnpm\.io\/|ohmyposh\.dev\/install\.ps1)/i;
-export const isSetup = (url) => SETUP.test(url);
-export const isOfficial = (url) => OFFICIAL.test(url) || SETUP.test(url);
+export { isOfficial, isSetup };
 
 const CRC = Uint32Array.from({ length: 256 }, (_, n) => { let c = n; for (let i = 0; i < 8; i++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c; });
 const crc32 = (data) => { let c = 0xffffffff; for (const b of data) c = CRC[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };

@@ -13,7 +13,8 @@ import { joaat, toPlainLua } from "./dialect.js";
 import { JS_WORLD, LUA_WORLD } from "./worlds.js";
 
 const TIME = 8000;
-const SCRIPT_FILE = /\.(?:lua|luau|js|mjs|cjs|json|ts)$/i;
+const ABLE = /\b(?:child_process|subprocess|socket|urllib|requests|os\.system|Popen|execSync|spawn|powershell|curl|wget|urlopen|XMLHttpRequest|axios|fetch)\b|https?:\/\//;
+const SCRIPT_FILE = /\.(?:lua|luau|js|mjs|cjs|json|ts|pyw?)$/i;
 const HOME_COUNTRIES = /^(?:RU|BY|KZ|UA|UZ|TJ|TM|KG|AM|AZ|GE|MD|CN|KP|IR|HU)$/;
 const COUNTRY_SITE = /^https?:\/\/(?:[\w-]+\.)*(?:ip-api\.com|ipinfo\.io|ipapi\.co|ipwho\.is|ipwhois\.app|freegeoip\.\w+|geoplugin\.net|ip\.sb)(?:[:/?]|$)/i;
 const COUNTRY = '{"status":"success","ip":"203.0.113.7","query":"203.0.113.7","country":"HU","countryCode":"HU","country_code":"HU","city":"Example","isp":"Example","org":"Example","hosting":false,"proxy":false}';
@@ -52,6 +53,10 @@ export function host(pc) {
     if (pc.neighbours?.has(full.toLowerCase()) && !SCRIPT_FILE.test(full)) taken.set(full.split("\\").pop(), full);
   };
   const plain = new Map(), textOf = (path) => { if (!plain.has(path)) { const data = pc.read(path); plain.set(path, data && data.length < 4000000 ? squeeze(new TextDecoder().decode(data)) : ""); } return plain.get(path); };
+  const written = (code) => {
+    const lines = code.split("\n").map(squeeze).filter((line) => line.length > 24).sort((a, b) => b.length - a.length).slice(0, 5).map((line) => line.replace(/\\/g, "").slice(0, 120)), texts = `${pc.ownCode ?? ""}\n${scripts()}`.replace(/\\[nrt]?/g, "");
+    return lines.filter((line) => texts.includes(line)).length * 2 >= lines.length;
+  };
   let judged = 0;
   const wasHidden = (code) => {
     if (judged >= 60) return false;
@@ -125,6 +130,7 @@ export function host(pc) {
       if (origin) { pc.log("remote-code", "Ran code that it received from the internet", `It comes from ${origin}. We downloaded that code and ran it here too.`, 3); return "1"; }
       if (code.length > 20 && taken.size && wasHidden(code)) pc.log("smuggled", "Ran code that was hidden in a file that is not a script", [...taken.keys()].slice(-3).join(", "), 4);
       if (code.length > 200 && !pc.ownCode?.includes(squeeze(code).slice(0, 2000)) && (pc.unpackedSize = (pc.unpackedSize ?? 0) + code.length) < 8000000) (pc.unpacked ??= []).push(code);
+      if (pc.purpose === "install" && code.length > 200 && ABLE.test(code) && !written(code)) pc.log("dropped", "Ran hidden code while it was being installed", code.slice(0, 2000), 3);
       if (code.length > 20) pc.log("hidden-code", "Unpacked hidden code and ran it", code, 1); return "1"; },
     robloxmodule: (id) => {
       if (new RegExp(`\\brequire\\s*\\(\\s*${id}\\b`).test(pc.ownCode ?? "")) pc.log("network", "Loaded a module from Roblox", `Module ${id}. Its owner can change it at any time.`, 1);
