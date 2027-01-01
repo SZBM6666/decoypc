@@ -21,6 +21,7 @@ export class Com {
   }
   set(name, value, args = []) {
     const found = this.members.get(name.toLowerCase());
+    if (args.length && found?.call && name.toLowerCase() === "item" && this.item?.set) { this.item.set(...args, value); return; }
     if (args.length) { const inner = this.get(name); if (inner instanceof Com && inner.item?.set) inner.item.set(...args, value); return; }
     if (!found) this.members.set(name.toLowerCase(), { name, value }); else if (found.set) found.set.call(this.self, value); else if (!found.get && !found.call) found.value = value;
   }

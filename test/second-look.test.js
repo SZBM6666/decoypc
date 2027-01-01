@@ -56,3 +56,11 @@ test("a stand-in for a download is not taken for malware", async () => {
   const bytes = fileFrom("https://tool.example/a.exe");
   assert.deepEqual(await inspectCarried([{ name: "C:\\a.exe", bytes }], []), { found: [], missed: 0 });
 });
+
+test("programs that are too large to check do not use up the room for the others", () => {
+  const pc = new FakePc("a.exe"), large = new Uint8Array(26000000);
+  large.set(plain);
+  for (let i = 0; i < 12; i++) pc.carry(`C:\\${i}.exe`, large);
+  pc.carry("C:\\b.exe", plain);
+  assert.deepEqual([pc.carried.length, pc.uncarried], [1, 12]);
+});

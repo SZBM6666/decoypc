@@ -182,6 +182,7 @@ export class FakePc {
 
   carry(name, data) {
     if (!(data?.length >= 1024) || data[0] !== 0x4d || data[1] !== 0x5a) return;
+    if (data.length > MAX_CHECKED) { this.uncarried = (this.uncarried ?? 0) + 1; return; }
     this.carried ??= [];
     const at = this.carried.findLastIndex(({ name: known }) => known === name);
     const old = at >= 0 && goesOn(this.carried[at].data, data) ? this.carried[at] : null, size = (this.carriedSize ?? 0) + data.length - (old?.data.length ?? 0);
@@ -432,7 +433,7 @@ function aboutPc(text) {
   return facts;
 }
 
-const MAX_CARRIED = 268435456;
+const MAX_CARRIED = 268435456, MAX_CHECKED = 25165824;
 const WINDOWS_EXPLORER = /^"?(?:%SystemRoot%|%windir%|C:\\Windows)\\explorer\.exe"?(?:[\s,]+(?:\/(?:e|n|separate|idlist)|%[1ILVS]|"%[1LVS]"))*$/i;
 const EXPLORER_SERVER = /\\CLSID\\\{11dbb47c-a525-400b-9e80-a54615a090c0\}\\(?:InprocServer32|LocalServer32|InprocHandler32|TreatAs)(?:\\|$)/i;
 const EXPLORER_CLASS = /^\{11dbb47c-a525-400b-9e80-a54615a090c0\}$/i;
