@@ -64,7 +64,13 @@ test("a connection to another server cannot borrow a maker's name", () => {
 test("the default action for folders cannot be changed through a side door", () => {
   const kinds = (key, name, value) => { const pc = new FakePc("a.exe"); pc.setRegistry(key, name, value); return pc.events.map((e) => e.kind); };
   const OPEN = "HKCU\\Software\\Classes\\Folder\\shell\\open\\command", EXPLORER = "C:\\Windows\\explorer.exe";
-  for (const [key, name, value] of [[OPEN, "DelegateExecute", "{01234567-89ab-cdef-0123-456789abcdef}"], [OPEN, "", `${EXPLORER} C:/x/a.exe`], [OPEN, "", `${EXPLORER} %TEMP%/a`], ["HKCU\\Environment", "windir", "C:\\x"]]) assert.ok(kinds(key, name, value).includes("tamper"), `${name} ${value}`);
+  for (const [key, name, value] of [[OPEN, "DelegateExecute", "{01234567-89ab-cdef-0123-456789abcdef}"], [OPEN, "", `${EXPLORER} C:/x/a.exe`], [OPEN, "", `${EXPLORER} %TEMP%/a`], ["HKCU\\Environment", "windir", "C:\\x"], ["HKCU\\Volatile Environment", "SystemRoot", "C:\\x"], ["HKCU\\Volatile Environment\\1", "windir", "C:\\x"], ["HKCU\\Software\\Classes\\CLSID\\{11dbb47c-a525-400b-9e80-a54615a090c0}\\InprocServer32", "", "C:\\x\\a.dll"], ["HKCU\\Software\\Classes\\WOW6432Node\\CLSID\\{11DBB47C-a525-400b-9e80-a54615a090c0}\\TreatAs", "", "{01234567-89ab-cdef-0123-456789abcdef}"]]) assert.ok(kinds(key, name, value).includes("tamper"), `${name} ${value}`);
   for (const [name, value] of [["DelegateExecute", "{11dbb47c-a525-400b-9e80-a54615a090c0}"], ["", "%SystemRoot%\\Explorer.exe"], ["", `${EXPLORER} /idlist,%I,%L`], ["", `${EXPLORER} "%1"`]]) assert.ok(!kinds(OPEN, name, value).includes("tamper"), `${name} ${value}`);
   assert.ok(!kinds("HKCU\\Environment", "PATH", "C:\\x").includes("tamper"));
+});
+
+test("the folder of Windows cannot be changed with a command either", async () => {
+  const seen = async (name, code) => (await run(name, code)).events.some((e) => e.title === "Changed where Windows looks for its own programs");
+  for (const [name, code] of [["a.bat", "setx windir C:\\x"], ["a.bat", "setx SystemRoot C:\\x /M"], ["a.ps1", '[Environment]::SetEnvironmentVariable("windir", "C:\\x", "User")'], ["a.ps1", '[Environment]::SetEnvironmentVariable("windir", "C:\\x", [EnvironmentVariableTarget]::Machine)']]) assert.equal(await seen(name, code), true, code);
+  for (const [name, code] of [["a.bat", "setx JAVA_HOME C:\\x"], ["a.ps1", '[Environment]::SetEnvironmentVariable("windir", "C:\\x")']]) assert.equal(await seen(name, code), false, code);
 });
